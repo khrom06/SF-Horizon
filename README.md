@@ -9,6 +9,9 @@
 
 <p align="center"><img src="assets/horizon.png" alt="SF Horizon card, dark and light" width="780"></p>
 
+<p align="center"><img src="assets/horizon.gif" alt="SF Horizon card: the best start window for each appliance moves with the solar forecast, falling back on off-peak hours" width="560"></p>
+<p align="center"><sub>Animated with the real card and invented data ("Alex", fake sensors): not a real home. <a href="https://khrom06.github.io/SF-Horizon/">Try it live</a>.</sub></p>
+
 Same HUD look as [SF Cards](https://github.com/khrom06/SF-Cards): the cards sit side by side on one dashboard.
 
 > **Why this exists.** The Energy dashboard shows what *happened*. The numbers you need to decide *when to run a load* (forecast, tariff windows, current consumption) already live in Home Assistant, but nothing puts them together. SF Horizon does the arithmetic in the browser and shows its reasoning on the chart.
