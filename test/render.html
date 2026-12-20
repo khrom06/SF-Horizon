@@ -1,8 +1,9 @@
 <!doctype html><meta charset="utf-8"><body><pre id="result">pending</pre>
-<script src="lib.js"></script><script src="../dist/sf-horizon.js"></script>
+<script>window.__SF_TEST = true;</script><script src="lib.js"></script><script src="../dist/sf-horizon.js"></script>
 <script>
 (async () => {
   const { check, eq, state, hass, mount, text, q, done } = T, X = window.__sfHorizon;
+  let loaded = 0; window.loadCardHelpers = async () => { loaded++; return { createCardElement: async () => ({ constructor: { getConfigElement: async () => {} } }) }; };   // before any editor exists: sfLoadHaForm runs once
   const midnight = (dayOffset = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + dayOffset); return d.getTime(); };
   const at = (dayOffset, h, m = 0) => midnight(dayOffset) + (h * 60 + m) * 60e3;
   // daily bell curve: 0 W outside 07:00–17:00, 3000 W peak at 12:00 (15-minute samples) for yesterday .. +3 days
@@ -48,9 +49,10 @@
   el = mount("sf-horizon-card", { forecast: "sensor.fc", loads: [{ name: "Dishwasher", power: 1200, hours: 2 }, { name: "EV", power: 3000, hours: 3 }] }, hs());
   eq(q(el, ".pick button").length, 2, "load presets"); const before = text(el); q(el, '[data-act="load"][data-i="1"]')[0].click();
   check(text(el) !== before && text(el).includes("3000 W × 3 h"), "preset switches the load: " + text(el));
-  el = mount("sf-horizon-card", { forecast: "sensor.missing", load_w: 1000, load_hours: 1 }, hs()); check(text(el).includes("No forecast data"), "no data message");
-  el = mount("sf-horizon-card", { forecast: "sensor.missing", offpeak: ["00:00-06:00"], load_w: 1000, load_hours: 1 }, hs()); check(text(el).includes("Cheapest start"), "tariff only: cheapest window offered");
-  let threw = false; try { mount("sf-horizon-card", { forecast: "sensor.fc", load_w: -5 }); } catch (e) { threw = true; } check(threw, "invalid load rejected");
+  el = mount("sf-horizon-card", { forecast: "sensor.missing", load_w: 1000, load_hours: 1 }, hs()); check(text(el).includes("Forecast sensor not found: sensor.missing"), "missing forecast sensor is named: " + text(el)); check(q(el, '[role="alert"]').length === 1, "missing forecast sensor message is an alert");
+  el = mount("sf-horizon-card", { forecast: "sensor.missing", offpeak: ["00:00-06:00"], load_w: 1000, load_hours: 1 }, hs()); check(text(el).includes("Cheapest start") && text(el).includes("not found: sensor.missing"), "tariff only: cheapest window offered, missing sensor still reported");
+  let threw = false; try { el = mount("sf-horizon-card", { forecast: "sensor.fc", load_w: -5 }, hs()); } catch (e) { threw = true; } check(!threw && q(el, '[role="alert"]').length === 1 && text(el).includes("power above 0 W"), "invalid load: translated message inside the card, no exception: " + text(el));
+  el = mount("sf-horizon-card", { forecast: "sensor.fc", load_w: -5, language: "fr" }, hs()); check(text(el).includes("supérieure à 0 W"), "invalid load message is translated");
   el = mount("sf-horizon-card", { forecast: "sensor.fc", load_w: 1000, load_hours: 1, hours: 6 }, hs()); check(!text(el).includes("NaN") && !text(el).includes("undefined"), "no NaN / undefined in output");
   el = mount("sf-horizon-card", { forecast: "sensor.fc", consumption: "sensor.surplus", load_w: 1000, load_hours: 1 }, hs()); check(text(el).includes("1234 W"), "live consumption used as the baseline");
   el = mount("sf-horizon-card", { forecast: "sensor.fc", load_w: 1000, load_hours: 1, theme: "light" }, Object.assign(hs(), { language: "fr" })); eq(el.getAttribute("theme"), "light", "light theme"); check(text(el).includes("Meilleur départ"), "French");
@@ -58,6 +60,132 @@
   for (const [lang, word] of [["ar", "أفق الطاقة"], ["zh", "能源展望"], ["ru", "Энергогоризонт"], ["nl", "Energiehorizon"], ["it", "Orizzonte energetico"], ["pt", "Horizonte energético"], ["pl", "Horyzont energii"]]) {
     const e = mount("sf-horizon-card", { forecast: "sensor.fc", load_w: 1000, load_hours: 1, language: lang }, hs()); check(text(e).includes(word), "language option " + lang + ": " + text(e));
     eq(e.getAttribute("dir"), lang === "ar" ? "rtl" : "ltr", "text direction for " + lang);
+  }
+
+  // ---------- 1.1: entity names, welcome message, stub config ----------
+  {
+    const fcNoAttr = state("sensor.nofc", 3, { friendly_name: "Plain name" });
+    let e = mount("sf-horizon-card", { forecast: "sensor.nofc", offpeak: ["00:00-06:00"] }, hass([fcNoAttr]));
+    check(text(e).includes("No forecast data in Plain name"), "sensor without watts: named through friendly_name: " + text(e));
+    e = mount("sf-horizon-card", { forecast: "sensor.nofc", offpeak: ["00:00-06:00"] }, hass([fcNoAttr], { formatEntityName: () => "Roof · Forecast" }));
+    check(text(e).includes("No forecast data in Roof · Forecast"), "sensor without watts: named through hass.formatEntityName");
+    e = mount("sf-horizon-card", { forecast: "sensor.nofc", offpeak: ["00:00-06:00"] }, hass([fcNoAttr], { formatEntityName: () => 'x"><img src=x onerror=window.__pwn=1>' }));
+    check(!e.shadowRoot.querySelector("img") && !window.__pwn, "a hostile name is escaped");
+    e = mount("sf-horizon-card", { forecast: 'sensor.x"><img src=x onerror=window.__pwn=2>', offpeak: ["00:00-06:00"] }, hass([]));
+    check(!e.shadowRoot.querySelector("img") && !window.__pwn, "a hostile entity id in the config is escaped");
+    // a partial problem (tomorrow's sensor missing) leaves the card useful and says so
+    e = mount("sf-horizon-card", { forecast: "sensor.fc", forecast_tomorrow: "sensor.gone", load_w: 1000, load_hours: 1 }, hs());
+    check(text(e).includes("Best start") && q(e, '.warn[role="status"]').length === 1 && text(e).includes("not found: sensor.gone"), "one missing sensor out of two: card works, warning shown");
+    // welcome: nothing configured
+    e = mount("sf-horizon-card", {}, hs()); check(text(e).includes("Pick your solar forecast") && text(e).includes("card editor") && q(e, "svg").length === 0, "welcome message with an empty config: " + text(e));
+    e = mount("sf-horizon-card", { language: "de" }, hs()); check(text(e).includes("Wählen Sie Ihre Solarprognose"), "welcome message is translated");
+    check(!/forecast:|sensor\.|loads:/.test(text(mount("sf-horizon-card", {}, hs()))), "no pseudo-YAML in the welcome message");
+    // forecast finder + stub
+    const C = customElements.get("sf-horizon-card"), d0 = new Date(); d0.setHours(0, 0, 0, 0);
+    const tsAt = (dayOff, hh) => { const d = new Date(d0); d.setDate(d.getDate() + dayOff); d.setHours(hh); return d.toISOString(); };
+    const fh = hass([state("sensor.om_tomorrow", 9, { watts: { [tsAt(1, 9)]: 100 } }), state("sensor.om_today", 9, { watts: { [tsAt(0, 9)]: 100 } }), state("sensor.wh_only", 1, { wh_period_15m: { [tsAt(0, 9)]: 5 } }),
+      state("sensor.junk", 1, { watts: [1, 2] }), state("sensor.junk2", 1, { watts: { "0": 5, nope: 3 } }), state("sensor.power", 300, {}), state("light.x", "on", { watts: { [tsAt(0, 9)]: 1 } })]);
+    eq(X.find(fh.states), { 0: "sensor.om_today", 1: "sensor.om_tomorrow" }, "finder: forecast sensors by local day, junk ignored");
+    eq(C.getStubConfig(fh), { forecast: "sensor.om_today", forecast_tomorrow: "sensor.om_tomorrow", load_w: 2000, load_hours: 2 }, "stub: today's and tomorrow's forecast sensors of this installation");
+    eq(C.getStubConfig(hass([])), { load_w: 2000, load_hours: 2 }, "stub without any forecast sensor points at nothing"); eq(C.getStubConfig(), { load_w: 2000, load_hours: 2 }, "stub without hass");
+    check(!("offpeak" in C.getStubConfig(fh)), "stub does not invent a tariff");
+    e = mount("sf-horizon-card", C.getStubConfig(Object.assign(hass([state("sensor.om_today", 9, { watts: bell(0, 2) })]))), hass([state("sensor.om_today", 9, { watts: bell(0, 2) })]));
+    check(false === /No forecast|not found/.test(text(e)), "a card built from the stub shows a result, no error");
+  }
+
+  // ---------- 1.1: visual editor ----------
+  {
+    const C = customElements.get("sf-horizon-card"); check(typeof C.getConfigElement === "function", "getConfigElement exists");
+    const ed = C.getConfigElement(); document.body.appendChild(ed); ed.hass = { language: "fr", states: {} };
+    ed.setConfig({ type: "custom:sf-horizon-card", forecast: "sensor.fc", offpeak: ["00:56-06:56", { start: "14:26", end: "16:26" }], loads: [{ name: "Dishwasher", power: 1200, hours: 2 }] });
+    const f = ed.querySelector("ha-form"); check(!!f, "editor renders an ha-form");
+    const names = f.schema.map((x) => x.name);
+    check(names.includes("forecast") && names.includes("offpeak") && names.includes("theme") && !names.includes("load_w"), "editor fields; load_w hidden when `loads` is set: " + names);
+    eq(f.data.offpeak, ["00:56-06:56", "14:26-16:26"], "editor shows object windows as strings"); eq(f.data.forecast, "sensor.fc", "editor shows the forecast sensor");
+    eq(f.computeLabel(f.schema.find((x) => x.name === "forecast")), "Capteur de prévision solaire (aujourd’hui)", "labels are translated (fr)");
+    check(f.computeHelper(f.schema.find((x) => x.name === "offpeak")).includes("HH:MM-HH:MM"), "helper text on the off-peak field");
+    let out = null; ed.addEventListener("config-changed", (ev) => { out = ev.detail.config; });
+    f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f.data, forecast_tomorrow: "", peak_price: 0.2, offpeak: [], theme: "auto", surplus: "sensor.sur" } } }));
+    eq(out.loads, [{ name: "Dishwasher", power: 1200, hours: 2 }], "options the form does not show (loads) are preserved"); eq(out.type, "custom:sf-horizon-card", "type preserved");
+    check(!("forecast_tomorrow" in out) && !("offpeak" in out) && !("theme" in out), "emptied fields are removed from the config"); eq(out.peak_price, 0.2, "edited value reaches the config"); eq(out.surplus, "sensor.sur", "entity picker value");
+    const ed2 = C.getConfigElement(); document.body.appendChild(ed2); ed2.setConfig({}); check(ed2.querySelector("ha-form").schema.map((x) => x.name).includes("load_w"), "load_w / load_hours shown without `loads`");
+    for (const L of T.LANGS) { const e2 = C.getConfigElement(); document.body.appendChild(e2); e2.hass = { language: L, states: {} }; e2.setConfig({}); const ff = e2.querySelector("ha-form"), ls = ff.schema.map((s) => ff.computeLabel(s));
+      check(ls.every((x) => x && !/^[a-z_]+$/.test(x)), "editor labels in " + L + ": " + ls.join("|")); }
+    const e3 = C.getConfigElement(); document.body.appendChild(e3); e3.setConfig("oops"); e3.setConfig(null);
+    const ed4 = C.getConfigElement(); document.body.appendChild(ed4); ed4.setConfig({ forecast: ["sensor.a", "sensor.b"] }); check(!ed4.querySelector("ha-form").schema.map((x) => x.name).includes("forecast"), "a forecast given as a list stays YAML-only (never overwritten)");
+  }
+
+  // ---------- 1.1: accessibility (target size, text size, contrast, local hour labels) ----------
+  {
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.trim().slice(i, i + 2), 16));
+    const lum = (c) => { const v = c.map((x) => x / 255).map((x) => (x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4)); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; };
+    const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    for (const theme of ["dark", "light"]) {
+      for (const cfgx of [{ forecast: "sensor.fc", offpeak: ["00:56-06:56"], peak_price: 0.2, offpeak_price: 0.1, surplus: "sensor.surplus", loads: [{ name: "A", power: 1000, hours: 1 }, { name: "B", power: 2000, hours: 2 }] }, { forecast: "sensor.nofc", offpeak: ["00:00-06:00"] }, { forecast: "sensor.gone" }, {}, { load_w: -1 }]) {
+        const e = mount("sf-horizon-card", { ...cfgx, theme }, hass([state("sensor.fc", 5, { watts: bell(-1, 4) }), state("sensor.surplus", 1234), state("sensor.nofc", 1, {})]));
+        const cs = getComputedStyle(e), bgs = ["--sf-bg0", "--sf-bg1", "--sf-bg2"].map((k) => hex(cs.getPropertyValue(k)));
+        for (const n of e.shadowRoot.querySelectorAll("*:not(style)")) {
+          if (!Array.from(n.childNodes).some((c) => c.nodeType === 3 && c.textContent.trim())) continue;
+          const st2 = getComputedStyle(n), col = st2.color.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number), where = n.closest(".head") ? bgs.slice(0, 2) : bgs.slice(1);
+          check(parseFloat(st2.fontSize) >= 12, theme + " ." + n.className + ": text is " + st2.fontSize + " (< 12 px)");
+          for (const b of where) check(ratio(col, b) >= 4.5, theme + " ." + n.className + " " + st2.color + " contrast " + ratio(col, b).toFixed(2) + " < 4.5");
+        }
+        for (const b of q(e, "button")) { const r = b.getBoundingClientRect(); check(r.height >= 44 && r.width >= 44, theme + ": button is " + r.width + "x" + r.height + " (< 44 px)"); }
+        for (const svgEl of q(e, "svg.ch")) check(!!svgEl.getAttribute("aria-label") && svgEl.getAttribute("role") === "img", "chart has a role and a name");
+        check(q(e, "svg text").length === 0, "no tiny SVG text (labels are HTML)");
+      }
+    }
+    // hour labels sit on local multiples of 3 h
+    const e = mount("sf-horizon-card", { forecast: "sensor.fc", load_w: 1000, load_hours: 1 }, hs()), hrs = Array.from(q(e, ".xax .tk")).map((n) => parseInt(n.textContent, 10));
+    check(hrs.length >= 4 && hrs.every((x) => x % 3 === 0), "hour labels are local multiples of 3: " + hrs);
+    const e48 = mount("sf-horizon-card", { forecast: "sensor.fc", load_w: 1000, load_hours: 1, hours: 48 }, hs()), h48 = Array.from(q(e48, ".xax .tk")).map((n) => parseInt(n.textContent, 10));
+    check(h48.length <= 9 && h48.every((x) => x % 6 === 0), "48 h horizon: at most ~8 labels, local multiples of 6: " + h48);
+  }
+
+  // ---------- review fixes: editor never loses or invents configuration ----------
+  {
+    const C = customElements.get("sf-horizon-card");
+    const open = (cfg) => { const ed = C.getConfigElement(); document.body.appendChild(ed); ed.hass = { language: "en", states: {} }; ed.setConfig(cfg); const f = ed.querySelector("ha-form"); let out = null; ed.addEventListener("config-changed", (ev) => { out = ev.detail.config; }); return { ed, f, get out() { return out; }, send: (v) => f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: v } })) }; };
+    await T.sleep(10); check(loaded >= 1, "the editor loads Home Assistant's form components (loadCardHelpers called)");
+    const yaml = { type: "custom:sf-horizon-card", forecast: ["sensor.a", "sensor.b"], forecast_tomorrow: ["sensor.c"], forecast_after: "sensor.z", offpeak: [{ start: "00:56:00", end: "06:56:00" }, "14:26-16:26"],
+      loads: [{ name: "Dishwasher", power: 1200, hours: 2 }], language: "fr", peak_price: 0.2 };
+    let o = open(yaml);
+    eq(o.f.data.offpeak, ["00:56-06:56", "14:26-16:26"], "object windows with seconds are displayed as HH:MM-HH:MM (a format the card accepts)");
+    check(!o.f.schema.some((x) => x.name === "forecast" || x.name === "forecast_tomorrow"), "list-valued forecasts are not in the form (YAML only)");
+    o.send({ ...o.f.data }); eq(o.out, yaml, "an untouched form returns the configuration exactly as it was (lists, object windows, loads, language)");
+    o = open(yaml); o.send({ ...o.f.data, title: "Solar" }); eq(o.out, { ...yaml, title: "Solar" }, "changing only the title adds only the title");
+    check(X.windows(o.out.offpeak).length === 2, "the off-peak windows still parse after an edit");
+    o = open(yaml); o.send({ ...o.f.data, forecast: "", forecast_tomorrow: "" }); eq([o.out.forecast, o.out.forecast_tomorrow], [yaml.forecast, yaml.forecast_tomorrow], "the empty strings the form sends for list-valued forecasts do not erase them");
+    o = open(yaml); o.send({ ...o.f.data, offpeak: ["00:56-06:56", "14:26-16:26", "22:00:00-23:00:00"] });
+    eq(o.out.offpeak, [yaml.offpeak[0], "14:26-16:26", "22:00-23:00"], "untouched windows keep their original form, a typed one is normalised to HH:MM-HH:MM");
+    o.send({ ...o.f.data, offpeak: ["abc"] }); eq(o.out.offpeak, ["abc"], "text that is not a window is kept as typed (not silently dropped while typing)"); o.send({ ...o.f.data, offpeak: [] }); check(!("offpeak" in o.out), "emptied windows are removed");
+    o = open({ type: "custom:sf-horizon-card", forecast: "sensor.fc" }); o.send({ ...o.f.data }); eq(o.out, { type: "custom:sf-horizon-card", forecast: "sensor.fc" }, "defaults shown in the form (baseline, horizon, currency, load, theme) are not written");
+    o = open({ type: "custom:sf-horizon-card", forecast: "sensor.fc" }); o.send({ ...o.f.data, baseline_w: 300 }); eq(o.out, { type: "custom:sf-horizon-card", forecast: "sensor.fc", baseline_w: 300 }, "a changed value is written");
+    o = open({ type: "custom:sf-horizon-card", baseline_w: 500 }); o.send({ ...o.f.data }); eq(o.out.baseline_w, 500, "a value already in the YAML stays, even if equal to the default");
+    o = open({ type: "custom:sf-horizon-card", baseline_w: 450 }); const before = o.f.data, emptied = { ...o.f.data }; delete emptied.baseline_w; o.send(emptied);
+    check(!("baseline_w" in o.out), "emptied field is removed"); o.ed.setConfig(o.out); check(o.f.data === before, "the echo of our own change does not reset the form data (no default put back while typing)");
+    o.ed.setConfig({ type: "custom:sf-horizon-card", baseline_w: 700 }); check(o.f.data !== before && o.f.data.baseline_w === 700, "a configuration that did not come from the editor resets the form");
+  }
+
+  // ---------- review fixes: the house's time zone ----------
+  {
+    const t = Date.UTC(2026, 0, 1, 12, 0), tk = X.clock("Asia/Tokyo"), la = X.clock("America/Los_Angeles"), ki = X.clock("Asia/Kolkata");
+    eq([tk.hm(t), la.hm(t), ki.hm(t)], ["21:00", "04:00", "17:30"], "clock: wall time of the same instant in three zones (incl. a half-hour offset)");
+    eq(X.clock("Not/AZone").tz, "", "an invalid zone falls back to the browser's clock"); eq(X.clock().hm(t), new Date(t).getHours().toString().padStart(2, "0") + ":" + String(new Date(t).getMinutes()).padStart(2, "0"), "no zone: browser clock");
+    const ev = X.windows(["20:00-22:00"]); check(X.offpeak(t, ev, tk) && !X.offpeak(t, ev, la), "off-peak windows are evaluated in the given zone: 21:00 Tokyo is inside 20:00-22:00, 04:00 Los Angeles is not");
+    eq(X.clock("Pacific/Auckland").day(Date.UTC(2026, 0, 1, 12, 0)) - X.clock("America/Los_Angeles").day(Date.UTC(2026, 0, 1, 12, 0)), 1, "calendar day differs between zones for the same instant");
+    for (const tz of ["Asia/Tokyo", "America/Los_Angeles", "Asia/Kolkata", undefined]) {
+      const ck = X.clock(tz), cfg2 = tz ? { config: { time_zone: tz } } : {};
+      // expected, computed independently with the zone's clock: the cheapest start (inside the window on THAT zone's clock) and the hour labels
+      const exp = X.best([], { now: Date.now(), horizonH: 24, loadW: 1000, hours: 1, windows: X.windows(["00:00-06:00"]), peakPrice: 0.2, offpeakPrice: 0.1, clock: ck });
+      const e = mount("sf-horizon-card", { offpeak: ["00:00-06:00"], peak_price: 0.2, offpeak_price: 0.1, load_w: 1000, load_hours: 1 }, hass([], cfg2));
+      check(text(e).includes(ck.hm(exp.start) + " → " + ck.hm(exp.end)), "tariff-only card in " + (tz || "browser zone") + " shows the start on that zone's clock (" + ck.hm(exp.start) + "): " + text(e).match(/\d\d:\d\d → \d\d:\d\d/));
+      check(+ck.hm(exp.start).slice(0, 2) < 6, "... and it is inside 00:00-06:00 on that clock");
+      const e2 = mount("sf-horizon-card", { forecast: "sensor.fc", load_w: 1000, load_hours: 1 }, hass([state("sensor.fc", 5, { watts: bell(-1, 4) })], cfg2)), hrs = Array.from(q(e2, ".xax .tk")).map((n) => parseInt(n.textContent, 10));
+      const t0 = Date.now(), want = []; for (let tm = Math.ceil(t0 / 900e3) * 900e3; tm <= t0 + 24 * 3600e3; tm += 900e3) { const p = ck.parts(tm); if (p.m === 0 && p.h % 3 === 0) want.push(p.h); }
+      check(hrs.length >= 4 && hrs.length >= want.length - 2 && ("," + want.join(",") + ",").includes("," + hrs.join(",") + ","), "hour labels in " + (tz || "browser zone") + " follow that zone's clock: " + hrs + " (expected within " + want + ")");
+    }
+    eq(X.windows(["00:56-06:56"]).length, 1, "windows parse unchanged"); eq([X.winText({ start: "0:5", end: "06:56" }), X.winText("6:00-7:00:30"), X.winText("x"), X.winText(7)], [null, "06:00-07:00", null, null], "winText normalises or refuses");
   }
   done();
 })().catch((e) => { document.getElementById("result").textContent = JSON.stringify({ ok: false, checks: 0, failures: ["exception: " + e.message + " " + (e.stack || "").split("\n")[1]] }); });
