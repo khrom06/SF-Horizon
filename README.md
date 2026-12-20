@@ -64,7 +64,7 @@ Edit a dashboard → **Add card** → search for **SF Horizon**. If your install
 
 ## Configuration
 
-Everything below is available in the **visual editor** (forecast sensors, off-peak windows, prices, baseline, horizon, one appliance, theme), except the list of several appliances (`loads`), which is YAML-only; the editor keeps it untouched when you change anything else.
+Everything below is available in the **visual editor** (forecast sensors, off-peak windows, prices, baseline, horizon, one appliance, theme), except the list of several appliances (`loads`), which is YAML-only; the editor keeps it untouched, and writes only the fields you actually change (it never adds a default value to your YAML).
 
 **Words used here**
 
@@ -102,7 +102,7 @@ With no solar at all (winter nights) the ranking falls back to the cheapest tari
 
 The green rectangle on the chart is the proposed run; the green strip at the bottom marks off-peak time; the dashed line is the baseline.
 
-Languages: en, fr, es, de, nl, it, pt, pl, ru, zh, ar (right-to-left for Arabic), the same eleven as SF Cards. The card follows the Home Assistant language; set `language: xx` on a card to force one.
+Languages: en, fr, es, de, nl, it, pt, pl, ru, zh, ar (right-to-left for Arabic), the same eleven as SF Cards. The card follows the Home Assistant language; set `language: xx` on a card to force one. **All translations were written by Claude (an AI), not by professional translators, and may contain mistakes**: corrections are welcome as issues or pull requests.
 
 ## Safe by design
 
@@ -119,12 +119,12 @@ Languages: en, fr, es, de, nl, it, pt, pl, ru, zh, ar (right-to-left for Arabic)
 * **"Forecast sensor not found: sensor.…"**: the entity id does not exist (typo, or the integration is not installed or was renamed). Pick the sensor again in the editor, or look up its id in **Developer tools → States**.
 * **"No forecast data in …: the sensor must have a “watts” attribute"**: the sensor exists but has no `watts` (or `wh_period_15m`) attribute; see [Requirements](#requirements-a-solar-forecast-sensor).
 * **The chart is flat**: the forecast is 0 W at night, and the card draws nothing beyond the data it has (add the "tomorrow" sensor to see past midnight).
-* **Hours look shifted**: the card shows your browser's local time; forecast timestamps carry their own offset, so a wrong time zone on the device or in Home Assistant shifts the chart.
+* **Hours look shifted**: the card uses the time zone configured in Home Assistant (**Settings → System → General**), which is the house's, for the hour labels, the off-peak windows and the proposed start; it falls back to the browser's time zone only if Home Assistant does not provide one. If the hours are off, check that setting. Forecast timestamps carry their own offset, so they are always placed correctly.
 
 ## Tests
 
 ```bash
-./test/run.sh   # build check + 1404 render checks in headless Chrome (window parsing, series merge, interpolation, slot search, card, editor, welcome and error messages, accessibility)
+./test/run.sh   # build check + 1439 render checks in headless Chrome (window parsing, series merge, interpolation, slot search, card, editor, welcome and error messages, accessibility)
 ```
 
 ---

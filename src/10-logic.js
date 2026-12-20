@@ -12,8 +12,36 @@ function hzParseWindows(list) {
   }
   return out;
 }
-function hzIsOffpeak(tMs, windows) {
-  const d = new Date(tMs), m = d.getHours() * 60 + d.getMinutes();
+// "HH:MM-HH:MM" text of a window given as text or as {start, end} (seconds, as in "00:56:00", are dropped); null if it is not a window.
+function hzWinText(w) {
+  const t = (x) => { const m = String(x).match(/^\s*(\d{1,2}):(\d{2})(?::\d{2})?\s*$/); return m ? String(+m[1]).padStart(2, "0") + ":" + m[2] : null; };
+  if (typeof w === "string") { const p = w.split("-"); const a = p.length === 2 && t(p[0]), b = a && t(p[1]); return a && b ? a + "-" + b : null; }
+  if (w && typeof w === "object") { const a = t(w.start), b = a && t(w.end); return a && b ? a + "-" + b : null; }
+  return null;
+}
+// Wall clock of the house: the parts of an instant in an IANA time zone (Home Assistant's configured zone), or in the browser's zone when
+// `tz` is missing or not a valid zone. Formatters are cached per zone; results are memoised per instant (the search asks for the same ones).
+const HZ_CLOCKS = new Map();
+function hzClock(tz) {
+  const key = typeof tz === "string" ? tz : "";
+  if (HZ_CLOCKS.has(key)) return HZ_CLOCKS.get(key);
+  let f = null;
+  if (key) { try { f = new Intl.DateTimeFormat("en-GB", { timeZone: key, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" }); } catch (e) { f = null; } }
+  const memo = new Map();
+  const parts = (t) => {
+    let r = memo.get(t); if (r) return r;
+    if (!f) { const d = new Date(t); r = { y: d.getFullYear(), mo: d.getMonth() + 1, d: d.getDate(), h: d.getHours(), m: d.getMinutes() }; }
+    else { const o = {}; for (const p of f.formatToParts(t)) o[p.type] = p.value; r = { y: +o.year, mo: +o.month, d: +o.day, h: +o.hour % 24, m: +o.minute }; }
+    if (memo.size > 5000) memo.clear();
+    memo.set(t, r); return r;
+  };
+  const c = { tz: f ? key : "", parts, minutes: (t) => { const p = parts(t); return p.h * 60 + p.m; },
+    hm: (t) => { const p = parts(t); return String(p.h).padStart(2, "0") + ":" + String(p.m).padStart(2, "0"); },
+    day: (t) => { const p = parts(t); return Date.UTC(p.y, p.mo - 1, p.d) / 86400e3; } };   // calendar day number: differences are day counts
+  HZ_CLOCKS.set(key, c); return c;
+}
+function hzIsOffpeak(tMs, windows, clock = hzClock()) {
+  const m = clock.minutes(tMs);
   return windows.some((w) => (w.from < w.to ? m >= w.from && m < w.to : m >= w.from || m < w.to));
 }
 
@@ -30,15 +58,14 @@ function hzSeries(states, ids) {
 }
 // Finds the forecast sensors of an installation: sensors whose `watts` (or `wh_period_15m`) attribute is a time-indexed map. Returns
 // { dayOffset: entity_id } where dayOffset is the local day (0 = today, 1 = tomorrow...) of the first timestamp. Used by the card picker stub.
-function hzFindForecasts(states, now = Date.now()) {
-  const byDay = {}, day0 = new Date(now); day0.setHours(0, 0, 0, 0);
+function hzFindForecasts(states, now = Date.now(), clock = hzClock()) {
+  const byDay = {}, day0 = clock.day(now);
   for (const id of Object.keys(states || {}).sort()) {
     const a = id.startsWith("sensor.") && states[id] && states[id].attributes, src = a && (a.watts || a.wh_period_15m);
     if (!src || typeof src !== "object" || Array.isArray(src)) continue;
     const k = Object.keys(src).find((x) => /^\d{4}-\d\d-\d\dT/.test(x) && Number.isFinite(Date.parse(x)));
     if (!k) continue;
-    const d = new Date(Date.parse(k)); d.setHours(0, 0, 0, 0);
-    const off = Math.round((d - day0) / 86400e3);
+    const off = clock.day(Date.parse(k)) - day0;
     if (!(off in byDay)) byDay[off] = id;
   }
   return byDay;
@@ -56,7 +83,7 @@ function hzPowerAt(series, t) {
 // Best start for a load of `loadW` watts running `hours` hours, within [now, now + horizon]. For each 15-minute sample of the run:
 // solar available = max(0, forecast - baseline); covered share = min(load, available) / load. Candidates are ranked by solar coverage (in 5 % steps),
 // then by grid cost, then by exact coverage, then by the earliest start. Returns null when the run does not fit in the horizon.
-function hzBestSlot(series, { now, horizonH = 24, loadW, hours, baselineW = 0, windows = [], peakPrice = 0, offpeakPrice = 0 }) {
+function hzBestSlot(series, { now, horizonH = 24, loadW, hours, baselineW = 0, windows = [], peakPrice = 0, offpeakPrice = 0, clock = hzClock() }) {
   if (!(loadW > 0) || !(hours > 0)) return null;
   const n = Math.max(1, Math.round((hours * 3600e3) / HZ_STEP));
   const first = Math.ceil(now / HZ_STEP) * HZ_STEP, end = now + horizonH * 3600e3;
@@ -67,7 +94,7 @@ function hzBestSlot(series, { now, horizonH = 24, loadW, hours, baselineW = 0, w
       const t = s + i * HZ_STEP, avail = Math.max(0, hzPowerAt(series, t + HZ_STEP / 2) - baselineW), c = Math.min(loadW, avail) / loadW;
       cov += c;
       const gridKwh = (loadW * (1 - c) * (HZ_STEP / 3600e3)) / 1000; kwh += gridKwh;
-      cost += gridKwh * (hzIsOffpeak(t, windows) ? offpeakPrice : peakPrice);
+      cost += gridKwh * (hzIsOffpeak(t, windows, clock) ? offpeakPrice : peakPrice);
     }
     return { start: s, end: s + n * HZ_STEP, coverage: cov / n, cost, gridKwh: kwh };
   };

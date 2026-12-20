@@ -1,8 +1,9 @@
 <!doctype html><meta charset="utf-8"><body><pre id="result">pending</pre>
-<script src="lib.js"></script><script src="../dist/sf-horizon.js"></script>
+<script>window.__SF_TEST = true;</script><script src="lib.js"></script><script src="../dist/sf-horizon.js"></script>
 <script>
 (async () => {
   const { check, eq, state, hass, mount, text, q, done } = T, X = window.__sfHorizon;
+  let loaded = 0; window.loadCardHelpers = async () => { loaded++; return { createCardElement: async () => ({ constructor: { getConfigElement: async () => {} } }) }; };   // before any editor exists: sfLoadHaForm runs once
   const midnight = (dayOffset = 0) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + dayOffset); return d.getTime(); };
   const at = (dayOffset, h, m = 0) => midnight(dayOffset) + (h * 60 + m) * 60e3;
   // daily bell curve: 0 W outside 07:00–17:00, 3000 W peak at 12:00 (15-minute samples) for yesterday .. +3 days
@@ -139,6 +140,52 @@
     check(hrs.length >= 4 && hrs.every((x) => x % 3 === 0), "hour labels are local multiples of 3: " + hrs);
     const e48 = mount("sf-horizon-card", { forecast: "sensor.fc", load_w: 1000, load_hours: 1, hours: 48 }, hs()), h48 = Array.from(q(e48, ".xax .tk")).map((n) => parseInt(n.textContent, 10));
     check(h48.length <= 9 && h48.every((x) => x % 6 === 0), "48 h horizon: at most ~8 labels, local multiples of 6: " + h48);
+  }
+
+  // ---------- review fixes: editor never loses or invents configuration ----------
+  {
+    const C = customElements.get("sf-horizon-card");
+    const open = (cfg) => { const ed = C.getConfigElement(); document.body.appendChild(ed); ed.hass = { language: "en", states: {} }; ed.setConfig(cfg); const f = ed.querySelector("ha-form"); let out = null; ed.addEventListener("config-changed", (ev) => { out = ev.detail.config; }); return { ed, f, get out() { return out; }, send: (v) => f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: v } })) }; };
+    await T.sleep(10); check(loaded >= 1, "the editor loads Home Assistant's form components (loadCardHelpers called)");
+    const yaml = { type: "custom:sf-horizon-card", forecast: ["sensor.a", "sensor.b"], forecast_tomorrow: ["sensor.c"], forecast_after: "sensor.z", offpeak: [{ start: "00:56:00", end: "06:56:00" }, "14:26-16:26"],
+      loads: [{ name: "Dishwasher", power: 1200, hours: 2 }], language: "fr", peak_price: 0.2 };
+    let o = open(yaml);
+    eq(o.f.data.offpeak, ["00:56-06:56", "14:26-16:26"], "object windows with seconds are displayed as HH:MM-HH:MM (a format the card accepts)");
+    check(!o.f.schema.some((x) => x.name === "forecast" || x.name === "forecast_tomorrow"), "list-valued forecasts are not in the form (YAML only)");
+    o.send({ ...o.f.data }); eq(o.out, yaml, "an untouched form returns the configuration exactly as it was (lists, object windows, loads, language)");
+    o = open(yaml); o.send({ ...o.f.data, title: "Solar" }); eq(o.out, { ...yaml, title: "Solar" }, "changing only the title adds only the title");
+    check(X.windows(o.out.offpeak).length === 2, "the off-peak windows still parse after an edit");
+    o = open(yaml); o.send({ ...o.f.data, forecast: "", forecast_tomorrow: "" }); eq([o.out.forecast, o.out.forecast_tomorrow], [yaml.forecast, yaml.forecast_tomorrow], "the empty strings the form sends for list-valued forecasts do not erase them");
+    o = open(yaml); o.send({ ...o.f.data, offpeak: ["00:56-06:56", "14:26-16:26", "22:00:00-23:00:00"] });
+    eq(o.out.offpeak, [yaml.offpeak[0], "14:26-16:26", "22:00-23:00"], "untouched windows keep their original form, a typed one is normalised to HH:MM-HH:MM");
+    o.send({ ...o.f.data, offpeak: ["abc"] }); eq(o.out.offpeak, ["abc"], "text that is not a window is kept as typed (not silently dropped while typing)"); o.send({ ...o.f.data, offpeak: [] }); check(!("offpeak" in o.out), "emptied windows are removed");
+    o = open({ type: "custom:sf-horizon-card", forecast: "sensor.fc" }); o.send({ ...o.f.data }); eq(o.out, { type: "custom:sf-horizon-card", forecast: "sensor.fc" }, "defaults shown in the form (baseline, horizon, currency, load, theme) are not written");
+    o = open({ type: "custom:sf-horizon-card", forecast: "sensor.fc" }); o.send({ ...o.f.data, baseline_w: 300 }); eq(o.out, { type: "custom:sf-horizon-card", forecast: "sensor.fc", baseline_w: 300 }, "a changed value is written");
+    o = open({ type: "custom:sf-horizon-card", baseline_w: 500 }); o.send({ ...o.f.data }); eq(o.out.baseline_w, 500, "a value already in the YAML stays, even if equal to the default");
+    o = open({ type: "custom:sf-horizon-card", baseline_w: 450 }); const before = o.f.data, emptied = { ...o.f.data }; delete emptied.baseline_w; o.send(emptied);
+    check(!("baseline_w" in o.out), "emptied field is removed"); o.ed.setConfig(o.out); check(o.f.data === before, "the echo of our own change does not reset the form data (no default put back while typing)");
+    o.ed.setConfig({ type: "custom:sf-horizon-card", baseline_w: 700 }); check(o.f.data !== before && o.f.data.baseline_w === 700, "a configuration that did not come from the editor resets the form");
+  }
+
+  // ---------- review fixes: the house's time zone ----------
+  {
+    const t = Date.UTC(2026, 0, 1, 12, 0), tk = X.clock("Asia/Tokyo"), la = X.clock("America/Los_Angeles"), ki = X.clock("Asia/Kolkata");
+    eq([tk.hm(t), la.hm(t), ki.hm(t)], ["21:00", "04:00", "17:30"], "clock: wall time of the same instant in three zones (incl. a half-hour offset)");
+    eq(X.clock("Not/AZone").tz, "", "an invalid zone falls back to the browser's clock"); eq(X.clock().hm(t), new Date(t).getHours().toString().padStart(2, "0") + ":" + String(new Date(t).getMinutes()).padStart(2, "0"), "no zone: browser clock");
+    const ev = X.windows(["20:00-22:00"]); check(X.offpeak(t, ev, tk) && !X.offpeak(t, ev, la), "off-peak windows are evaluated in the given zone: 21:00 Tokyo is inside 20:00-22:00, 04:00 Los Angeles is not");
+    eq(X.clock("Pacific/Auckland").day(Date.UTC(2026, 0, 1, 12, 0)) - X.clock("America/Los_Angeles").day(Date.UTC(2026, 0, 1, 12, 0)), 1, "calendar day differs between zones for the same instant");
+    for (const tz of ["Asia/Tokyo", "America/Los_Angeles", "Asia/Kolkata", undefined]) {
+      const ck = X.clock(tz), cfg2 = tz ? { config: { time_zone: tz } } : {};
+      // expected, computed independently with the zone's clock: the cheapest start (inside the window on THAT zone's clock) and the hour labels
+      const exp = X.best([], { now: Date.now(), horizonH: 24, loadW: 1000, hours: 1, windows: X.windows(["00:00-06:00"]), peakPrice: 0.2, offpeakPrice: 0.1, clock: ck });
+      const e = mount("sf-horizon-card", { offpeak: ["00:00-06:00"], peak_price: 0.2, offpeak_price: 0.1, load_w: 1000, load_hours: 1 }, hass([], cfg2));
+      check(text(e).includes(ck.hm(exp.start) + " → " + ck.hm(exp.end)), "tariff-only card in " + (tz || "browser zone") + " shows the start on that zone's clock (" + ck.hm(exp.start) + "): " + text(e).match(/\d\d:\d\d → \d\d:\d\d/));
+      check(+ck.hm(exp.start).slice(0, 2) < 6, "... and it is inside 00:00-06:00 on that clock");
+      const e2 = mount("sf-horizon-card", { forecast: "sensor.fc", load_w: 1000, load_hours: 1 }, hass([state("sensor.fc", 5, { watts: bell(-1, 4) })], cfg2)), hrs = Array.from(q(e2, ".xax .tk")).map((n) => parseInt(n.textContent, 10));
+      const t0 = Date.now(), want = []; for (let tm = Math.ceil(t0 / 900e3) * 900e3; tm <= t0 + 24 * 3600e3; tm += 900e3) { const p = ck.parts(tm); if (p.m === 0 && p.h % 3 === 0) want.push(p.h); }
+      check(hrs.length >= 4 && hrs.length >= want.length - 2 && ("," + want.join(",") + ",").includes("," + hrs.join(",") + ","), "hour labels in " + (tz || "browser zone") + " follow that zone's clock: " + hrs + " (expected within " + want + ")");
+    }
+    eq(X.windows(["00:56-06:56"]).length, 1, "windows parse unchanged"); eq([X.winText({ start: "0:5", end: "06:56" }), X.winText("6:00-7:00:30"), X.winText("x"), X.winText(7)], [null, "06:00-07:00", null, null], "winText normalises or refuses");
   }
   done();
 })().catch((e) => { document.getElementById("result").textContent = JSON.stringify({ ok: false, checks: 0, failures: ["exception: " + e.message + " " + (e.stack || "").split("\n")[1]] }); });

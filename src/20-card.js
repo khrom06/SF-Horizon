@@ -131,59 +131,85 @@ const HZ_I18N_NEW = {
         ed_theme: "السمة", th_auto: "تلقائي", th_dark: "داكن", th_light: "فاتح" },
 };
 for (const l of Object.keys(HZ_I18N_NEW)) Object.assign(HZ_I18N[l], HZ_I18N_NEW[l]);
-const hzHm = (t) => { const d = new Date(t); return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"); };
+const hzHm = (t, clock = hzClock()) => clock.hm(t);
 const hzNames = { title: "ed_title", forecast: "ed_forecast", forecast_tomorrow: "ed_forecast_tomorrow", offpeak: "ed_offpeak", peak_price: "ed_peak_price", offpeak_price: "ed_offpeak_price", currency: "ed_currency",
   baseline_w: "ed_baseline", consumption: "ed_consumption", surplus: "ed_surplus", hours: "ed_hours", load_w: "ed_load_w", load_hours: "ed_load_hours", theme: "ed_theme" };
 
-// Visual editor (ha-form). Options it cannot show without losing information stay YAML-only and are always preserved: several appliances (`loads`),
-// a forecast given as a list. The off-peak windows are shown as "HH:MM-HH:MM" strings (the object form {start, end} is equivalent).
+// Visual editor (ha-form). Only the fields of the schema are ever written back, and only when the user changed them: opening the editor never adds
+// a default to the YAML, and every key the form does not show stays exactly as it was (`loads`, a forecast given as a list, `language`...).
+// The off-peak windows are displayed as "HH:MM-HH:MM" text; entries the user did not touch keep their original form (text or {start, end}).
+const HZ_ED_DEFAULTS = { currency: "€", baseline_w: 500, hours: 24, load_w: 2000, load_hours: 2, theme: "auto" };
 class SFHorizonEditor extends HTMLElement {
-  setConfig(c) { this._cfg = c && typeof c === "object" ? c : {}; this._data = null; this._update(); }
-  set hass(h) { this._hass = h; this._update(); }
+  constructor() { super(); this._cfg = {}; this._hass = null; this._form = null; this._lastEmitted = null; this._schemaKey = null; }
+  setConfig(c) {
+    const cfg = c && typeof c === "object" ? { ...c } : {};
+    // Home Assistant hands back the configuration we just emitted: the form already shows it, and resetting its data would put a default back
+    // into a field the user has just emptied (so that a new value could not be typed).
+    const echo = this._lastEmitted !== null && JSON.stringify(cfg) === this._lastEmitted;
+    this._cfg = cfg; this._sync(!echo);
+  }
+  set hass(h) { this._hass = h; this._sync(false); }
   get hass() { return this._hass; }
   _lang() { const o = this._cfg && this._cfg.language; return typeof o === "string" && o ? o.slice(0, 2).toLowerCase() : sfLang(this._hass); }
-  _update() {
-    if (!this._cfg) return;
-    const c = this._cfg, L = this._lang(), t = (k) => sfT(HZ_I18N, L, k), hasLoads = Array.isArray(c.loads) && c.loads.length > 0, fcList = Array.isArray(c.forecast) || Array.isArray(c.forecast_tomorrow);
-    if (!this._form) { this._form = document.createElement("ha-form"); this._form.addEventListener("value-changed", (ev) => this._changed(ev)); this.appendChild(this._form); }
-    const f = this._form, key = L + "|" + hasLoads + "|" + fcList, num = (min, max, step, unit) => ({ number: { min, max, step, mode: "box", ...(unit ? { unit_of_measurement: unit } : {}) } });
+  schema(t) {
+    const c = this._cfg, hasLoads = Array.isArray(c.loads) && c.loads.length > 0, fcList = Array.isArray(c.forecast) || Array.isArray(c.forecast_tomorrow);
+    return [
+      { name: "title", selector: { text: {} } },
+      ...(fcList ? [] : [{ name: "forecast", selector: { entity: { domain: "sensor" } } }, { name: "forecast_tomorrow", selector: { entity: { domain: "sensor" } } }]),
+      { name: "offpeak", selector: { text: { multiple: true } } },
+      { name: "peak_price", selector: { number: { min: 0, step: "any", mode: "box" } } },
+      { name: "offpeak_price", selector: { number: { min: 0, step: "any", mode: "box" } } },
+      { name: "currency", selector: { text: {} } },
+      { name: "baseline_w", selector: { number: { min: 0, max: 20000, step: 10, mode: "box", unit_of_measurement: "W" } } },
+      { name: "consumption", selector: { entity: { domain: "sensor" } } },
+      { name: "surplus", selector: { entity: { domain: "sensor" } } },
+      { name: "hours", selector: { number: { min: 6, max: 48, step: 1, mode: "box", unit_of_measurement: "h" } } },
+      ...(hasLoads ? [] : [{ name: "load_w", selector: { number: { min: 1, max: 30000, step: 50, mode: "box", unit_of_measurement: "W" } } }, { name: "load_hours", selector: { number: { min: 0.25, max: 12, step: 0.25, mode: "box", unit_of_measurement: "h" } } }]),
+      { name: "theme", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: t("th_auto") }, { value: "dark", label: t("th_dark") }, { value: "light", label: t("th_light") }] } } },
+    ];
+  }
+  _shown() { return (Array.isArray(this._cfg.offpeak) ? this._cfg.offpeak : []).map((w) => ({ text: hzWinText(w) ?? (typeof w === "string" && w.trim() ? w.trim() : null), raw: w })).filter((x) => x.text); }
+  // What the form displays: the configured values, defaults only for fields that are not configured (display only, never written back).
+  data() {
+    const c = this._cfg, d = { ...HZ_ED_DEFAULTS, ...c, title: c.title ?? "", offpeak: this._shown().map((x) => x.text) };
+    for (const k of ["forecast", "forecast_tomorrow"]) d[k] = typeof c[k] === "string" ? c[k] : "";
+    return d;
+  }
+  merge(v) {
+    const out = { ...this._cfg };
+    for (const f of this.schema(() => "")) {
+      const x = v[f.name], was = f.name in this._cfg;
+      if (f.name === "offpeak") {
+        const shown = this._shown(), now = Array.isArray(x) ? x.map((i) => String(i ?? "").trim()).filter(Boolean) : [];
+        if (JSON.stringify(shown.map((i) => i.text)) === JSON.stringify(now)) continue;       // untouched: keep the YAML as written
+        if (!now.length) { delete out.offpeak; continue; }
+        const orig = new Map(shown.map((i) => [i.text, i.raw]));
+        out.offpeak = now.map((n) => orig.get(n) ?? hzWinText(n) ?? n);        // untouched entries keep their form; typed ones are normalised to HH:MM-HH:MM
+        continue;
+      }
+      if (x === undefined || x === null || x === "" || (!was && x === HZ_ED_DEFAULTS[f.name])) delete out[f.name]; else out[f.name] = x;
+    }
+    return out;
+  }
+  _sync(dataChanged) {
+    sfLoadHaForm();
+    const c = this._cfg, L = this._lang(), t = (k) => sfT(HZ_I18N, L, k), key = L + "|" + (Array.isArray(c.loads) && c.loads.length > 0) + "|" + (Array.isArray(c.forecast) || Array.isArray(c.forecast_tomorrow));
+    if (!this._form) { this._form = document.createElement("ha-form"); this._form.addEventListener("value-changed", (ev) => this._changed(ev)); this.appendChild(this._form); dataChanged = true; }
+    const f = this._form;
     if (this._schemaKey !== key) {
       this._schemaKey = key;
-      f.schema = [
-        { name: "title", selector: { text: {} } },
-        ...(fcList ? [] : [{ name: "forecast", selector: { entity: { domain: "sensor" } } }, { name: "forecast_tomorrow", selector: { entity: { domain: "sensor" } } }]),
-        { name: "offpeak", selector: { text: { multiple: true } } },
-        { name: "peak_price", selector: { number: { min: 0, step: "any", mode: "box" } } },
-        { name: "offpeak_price", selector: { number: { min: 0, step: "any", mode: "box" } } },
-        { name: "currency", selector: { text: {} } },
-        { name: "baseline_w", selector: { number: { min: 0, max: 20000, step: 10, mode: "box", unit_of_measurement: "W" } } },
-        { name: "consumption", selector: { entity: { domain: "sensor" } } },
-        { name: "surplus", selector: { entity: { domain: "sensor" } } },
-        { name: "hours", selector: { number: { min: 6, max: 48, step: 1, mode: "box", unit_of_measurement: "h" } } },
-        ...(hasLoads ? [] : [{ name: "load_w", selector: { number: { min: 1, max: 30000, step: 50, mode: "box", unit_of_measurement: "W" } } }, { name: "load_hours", selector: { number: { min: 0.25, max: 12, step: 0.25, mode: "box", unit_of_measurement: "h" } } }]),
-        { name: "theme", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: t("th_auto") }, { value: "dark", label: t("th_dark") }, { value: "light", label: t("th_light") }] } } },
-      ];
       f.computeLabel = (s) => (hzNames[s.name] ? t(hzNames[s.name]) : s.name);
       f.computeHelper = (s) => (s.name === "forecast" ? t("ed_forecast_help") : s.name === "offpeak" ? t("ed_offpeak_help") : s.name === "load_w" ? t("ed_loads_help") : "");
+      f.schema = this.schema(t);
     }
-    if (!this._data) {
-      const w = Array.isArray(c.offpeak) ? c.offpeak : [];
-      this._data = { title: c.title ?? "", forecast: typeof c.forecast === "string" ? c.forecast : "", forecast_tomorrow: typeof c.forecast_tomorrow === "string" ? c.forecast_tomorrow : "",
-        offpeak: w.map((x) => (typeof x === "string" ? x : x && typeof x === "object" && x.start && x.end ? x.start + "-" + x.end : null)).filter(Boolean),
-        peak_price: c.peak_price, offpeak_price: c.offpeak_price, currency: c.currency ?? "€", baseline_w: sfNum(c.baseline_w, 500), consumption: c.consumption ?? "", surplus: c.surplus ?? "",
-        hours: Math.min(48, Math.max(6, sfNum(c.hours, 24))), load_w: sfNum(c.load_w, 2000), load_hours: sfNum(c.load_hours, 2), theme: c.theme === "dark" || c.theme === "light" ? c.theme : "auto" };
-    }
-    f.hass = this._hass; f.data = this._data;
+    f.hass = this._hass;
+    if (dataChanged) f.data = this.data();
   }
   _changed(ev) {
     ev.stopPropagation();
-    const v = ev.detail && ev.detail.value; if (!v) return;
-    const cfg = { ...this._cfg, ...v };
-    for (const k of Object.keys(cfg)) if (cfg[k] === "" || cfg[k] == null || (Array.isArray(cfg[k]) && !cfg[k].length && k !== "loads")) delete cfg[k];
-    if (cfg.theme === "auto") delete cfg.theme;
-    this._cfg = cfg; this._data = null;
-    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: cfg }, bubbles: true, composed: true }));
-    this._update();
+    this._cfg = this.merge((ev.detail && ev.detail.value) || {});
+    this._lastEmitted = JSON.stringify(this._cfg);
+    this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: this._cfg }, bubbles: true, composed: true }));
   }
 }
 if (!customElements.get("sf-horizon-card-editor")) customElements.define("sf-horizon-card-editor", SFHorizonEditor);
@@ -193,7 +219,7 @@ class SFHorizonCard extends SFCard {
   // Card picker / first add: use the forecast sensors that really exist in this installation (today's, and tomorrow's if there is one).
   // With none, the card shows its welcome message instead of pointing at an entity that is probably not there.
   static getStubConfig(hass) {
-    const f = hzFindForecasts((hass && hass.states) || {});
+    const f = hzFindForecasts((hass && hass.states) || {}, Date.now(), hzClock(hass && hass.config && hass.config.time_zone));
     return { ...(f[0] ? { forecast: f[0] } : {}), ...(f[1] ? { forecast_tomorrow: f[1] } : {}), load_w: 2000, load_hours: 2 };
   }
   normalize(c) {
@@ -205,6 +231,8 @@ class SFHorizonCard extends SFCard {
       horizon: Math.min(48, Math.max(6, sfNum(c.hours, 24))), ids: [].concat(c.forecast || [], c.forecast_tomorrow || [], c.forecast_after || []).filter((x) => typeof x === "string" && x) };
   }
   get tick() { return 60000; }
+  // The house's wall clock: Home Assistant's configured time zone (tariff windows and hour labels are the house's), the browser's if unknown.
+  _clock() { const h = this._hass; return hzClock(h && h.config && h.config.time_zone); }
   _baseline() { const c = this._cfg, s = c.consumption && this._hass && this._hass.states[c.consumption]; const v = s ? sfNum(s.state) : NaN; return Number.isFinite(v) ? v : c.baseline; }
   signature() {
     const st = this._hass ? this._hass.states : {}, c = this._cfg;
@@ -234,28 +262,27 @@ class SFHorizonCard extends SFCard {
     const c = this._cfg, L = this._lang(), t = (k, v) => sfT(HZ_I18N, L, k, v), st = this._hass ? this._hass.states : {};
     if (c._error) return `<div class="empty" role="alert">${sfEsc(t(c._error))}</div>`;
     if (!c.ids.length && !c.windows.length) return `<div class="empty"><strong>${sfEsc(t("welcome"))}</strong><br><small>${sfEsc(t("welcome_hint"))}</small></div>`;
-    const now = Date.now(), series = hzSeries(st, c.ids), load = c.loads[Math.min(this._sel, c.loads.length - 1)], base = this._baseline(), problems = this._problems(st, t);
-    const best = hzBestSlot(series, { now, horizonH: c.horizon, loadW: load.power, hours: load.hours, baselineW: base, windows: c.windows, peakPrice: c.peak, offpeakPrice: c.off });
+    const now = Date.now(), clock = this._clock(), series = hzSeries(st, c.ids), load = c.loads[Math.min(this._sel, c.loads.length - 1)], base = this._baseline(), problems = this._problems(st, t);
+    const best = hzBestSlot(series, { now, horizonH: c.horizon, loadW: load.power, hours: load.hours, baselineW: base, windows: c.windows, peakPrice: c.peak, offpeakPrice: c.off, clock });
     const W = 520, H = 160, pl = 2, pr = 2, pt = 8, pb = 14, iw = W - pl - pr, ih = H - pt - pb, t0 = now, t1 = now + c.horizon * 3600e3;
     const x = (tm) => pl + ((tm - t0) / (t1 - t0)) * iw;
     const peak = Math.max(1000, load.power + base, ...series.filter((p) => p.t >= t0 && p.t <= t1).map((p) => p.w)) * 1.1, y = (w) => pt + ih - (Math.min(w, peak) / peak) * ih;
-    const label = t("forecast") + (best ? ": " + t(series.length ? "best" : "cheap") + " " + hzHm(best.start) + " → " + hzHm(best.end) : "");
+    const label = t("forecast") + (best ? ": " + t(series.length ? "best" : "cheap") + " " + hzHm(best.start, clock) + " → " + hzHm(best.end, clock) : "");
     let svg = `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${sfEsc(label)}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sf-cyan)" stop-opacity=".55"/><stop offset="1" stop-color="var(--sf-cyan)" stop-opacity=".03"/></linearGradient></defs>`;
     // Axis labels are HTML (not SVG text) so they stay at a readable 12 px whatever the width of the card.
     let ylab = "", xlab = "";
     for (let i = 0; i <= 3; i++) { const w = (peak / 1.1) * (i / 3); svg += `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${y(w)}" y2="${y(w)}"/>`; ylab += `<span class="tk" style="top:${((y(w) / H) * 100).toFixed(2)}%">${w >= 1000 ? (w / 1000).toFixed(1) + "k" : Math.round(w)}</span>`; }
     // tariff strip: one cell per 15 minutes
-    for (let tm = Math.floor(t0 / HZ_STEP) * HZ_STEP; tm < t1; tm += HZ_STEP) { if (c.windows.length && hzIsOffpeak(tm, c.windows)) svg += `<rect x="${Math.max(pl, x(tm))}" y="${pt + ih + 4}" width="${x(tm + HZ_STEP) - Math.max(pl, x(tm)) + .3}" height="6" fill="var(--sf-green)" opacity=".75"/>`; }
+    for (let tm = Math.floor(t0 / HZ_STEP) * HZ_STEP; tm < t1; tm += HZ_STEP) { if (c.windows.length && hzIsOffpeak(tm, c.windows, clock)) svg += `<rect x="${Math.max(pl, x(tm))}" y="${pt + ih + 4}" width="${x(tm + HZ_STEP) - Math.max(pl, x(tm)) + .3}" height="6" fill="var(--sf-green)" opacity=".75"/>`; }
     if (series.length) {
       const pts = []; for (let tm = t0; tm <= t1; tm += HZ_STEP) pts.push([x(tm), y(hzPowerAt(series, tm))]);
       svg += `<path d="M${pts[0][0]} ${pt + ih} ${pts.map((p) => "L" + p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" ")} L${pts[pts.length - 1][0]} ${pt + ih} Z" fill="url(#g)"/><path d="M${pts.map((p) => p[0].toFixed(1) + " " + p[1].toFixed(1)).join(" L")}" fill="none" stroke="var(--sf-cyan)" stroke-width="1.6"/>`;
     }
     svg += `<line x1="${pl}" x2="${W - pr}" y1="${y(base)}" y2="${y(base)}" stroke="var(--sf-amber)" stroke-width="1" stroke-dasharray="4 3"/>`;
     if (best) svg += `<rect x="${x(best.start)}" y="${pt}" width="${Math.max(2, x(best.end) - x(best.start))}" height="${ih}" fill="var(--sf-green)" opacity=".16" stroke="var(--sf-green)" stroke-width="1.4" rx="3"/>`;
-    // Hour labels on the LOCAL clock (every 3 h, every 6 h past 24 h so that there are never more than ~8 of them).
-    const step = c.horizon > 24 ? 6 : 3, tk = new Date(t0); tk.setMinutes(0, 0, 0); tk.setHours(tk.getHours() + 1);
-    while (tk.getHours() % step) tk.setHours(tk.getHours() + 1);
-    for (; tk.getTime() <= t1; tk.setHours(tk.getHours() + step)) { const p = ((x(tk.getTime()) / W) * 100); if (p > 3 && p < 97) xlab += `<span class="tk" style="left:${p.toFixed(2)}%">${String(tk.getHours()).padStart(2, "0")}h</span>`; }
+    // Hour labels on the house's clock (every 3 h, every 6 h past 24 h so that there are never more than ~8 of them), found on the 15-minute grid.
+    const step = c.horizon > 24 ? 6 : 3;
+    for (let tm = Math.ceil(t0 / HZ_STEP) * HZ_STEP; tm <= t1; tm += HZ_STEP) { const p = clock.parts(tm); if (p.m === 0 && p.h % step === 0) { const pc = (x(tm) / W) * 100; if (pc > 3 && pc < 97) xlab += `<span class="tk" style="left:${pc.toFixed(2)}%">${String(p.h).padStart(2, "0")}h</span>`; } }
     svg += `<line x1="${pl}" x2="${pl}" y1="${pt}" y2="${pt + ih}" stroke="var(--sf-text)" stroke-width="1.4"/></svg>`;
     let h = "";
     if (c.loads.length > 1) h += `<div class="pick">${c.loads.map((l, i) => `<button data-act="load" data-i="${i}" class="${i === this._sel ? "on" : ""}" aria-pressed="${i === this._sel}">${sfEsc(l.name || l.power + " W")}</button>`).join("")}</div>`;
@@ -264,7 +291,7 @@ class SFHorizonCard extends SFCard {
     else if (!best) h += `<div class="empty">${sfEsc(t("nofit", { h: c.horizon }))}</div>`;
     else {
       const money = c.peak > 0 || c.off > 0 ? ` · <b>${best.cost.toFixed(2)} ${sfEsc(c.currency)}</b>` : "";
-      h += `<div class="big"><span class="s">${sfEsc(t(series.length ? "best" : "cheap"))}</span><span class="v">${hzHm(best.start)} → ${hzHm(best.end)}</span>`
+      h += `<div class="big"><span class="s">${sfEsc(t(series.length ? "best" : "cheap"))}</span><span class="v">${hzHm(best.start, clock)} → ${hzHm(best.end, clock)}</span>`
         + `<span class="s">${series.length ? `<b>${Math.round(best.coverage * 100)} %</b> ${sfEsc(t("solar"))} · ` : ""}<b>${best.gridKwh.toFixed(2)} kWh</b> ${sfEsc(t("grid"))}${money}</span></div>`;
     }
     const sur = c.surplus && st[c.surplus] ? sfNum(st[c.surplus].state) : NaN;
@@ -276,4 +303,4 @@ class SFHorizonCard extends SFCard {
   onAct(el) { if (el.dataset.act === "load") { this._sel = +el.dataset.i || 0; this._sig = null; this._draw(); } }
 }
 sfRegister("sf-horizon-card", SFHorizonCard, "SF Horizon", "24-hour solar forecast with tariff windows and the best time to start a heavy appliance.");
-window.__sfHorizon = { i18n: HZ_I18N, windows: hzParseWindows, offpeak: hzIsOffpeak, series: hzSeries, powerAt: hzPowerAt, best: hzBestSlot, find: hzFindForecasts };   // exposed for the test page only
+if (window.__SF_TEST) window.__sfHorizon = { i18n: HZ_I18N, windows: hzParseWindows, offpeak: hzIsOffpeak, series: hzSeries, powerAt: hzPowerAt, best: hzBestSlot, find: hzFindForecasts, clock: hzClock, winText: hzWinText };   // exposed only when a test page sets window.__SF_TEST before loading (as SF-Cards does)
