@@ -28,6 +28,21 @@ function hzSeries(states, ids) {
   }
   return [...map.entries()].sort((x, y) => x[0] - y[0]).map(([t, w]) => ({ t, w }));
 }
+// Finds the forecast sensors of an installation: sensors whose `watts` (or `wh_period_15m`) attribute is a time-indexed map. Returns
+// { dayOffset: entity_id } where dayOffset is the local day (0 = today, 1 = tomorrow...) of the first timestamp. Used by the card picker stub.
+function hzFindForecasts(states, now = Date.now()) {
+  const byDay = {}, day0 = new Date(now); day0.setHours(0, 0, 0, 0);
+  for (const id of Object.keys(states || {}).sort()) {
+    const a = id.startsWith("sensor.") && states[id] && states[id].attributes, src = a && (a.watts || a.wh_period_15m);
+    if (!src || typeof src !== "object" || Array.isArray(src)) continue;
+    const k = Object.keys(src).find((x) => /^\d{4}-\d\d-\d\dT/.test(x) && Number.isFinite(Date.parse(x)));
+    if (!k) continue;
+    const d = new Date(Date.parse(k)); d.setHours(0, 0, 0, 0);
+    const off = Math.round((d - day0) / 86400e3);
+    if (!(off in byDay)) byDay[off] = id;
+  }
+  return byDay;
+}
 // Linear interpolation; 0 outside the data (no forecast = no solar assumed). Data gaps longer than 3 h count as 0 too.
 function hzPowerAt(series, t) {
   if (!series.length || t < series[0].t || t > series[series.length - 1].t) return 0;
