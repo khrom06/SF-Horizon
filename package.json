@@ -1,6 +1,6 @@
 {
   "name": "sf-horizon",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "Build tooling for SF-Horizon (no runtime dependency: HACS loads dist/ directly, no bundler).",
   "scripts": {

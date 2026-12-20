@@ -1,6 +1,8 @@
 # Changelog
 
 ## [Unreleased]
+
+## [1.1.0] - 2026-12-20
 ### Added
 - Visual editor (`ha-form`) for `sf-horizon-card`: title, forecast sensors, off-peak windows, prices, currency, baseline, live consumption, surplus sensor, horizon, one appliance, theme, in the 11 languages. Only the fields you change are written: opening the editor or changing the title never adds a default to the YAML, and every key the form does not show (`loads`, a forecast given as a list, `forecast_after`, `language`...) stays exactly as it was. The off-peak windows are shown as `HH:MM-HH:MM`; windows you did not touch keep their original form (text or `{start, end}`, seconds included), and a typed one is normalised to `HH:MM-HH:MM`. Emptying a number field no longer puts the default back while you type. The editor loads Home Assistant's form components first (`sfLoadHaForm`), as SF-Cards does.
 - `getStubConfig(hass)` now points at the forecast sensors that really exist in the installation (today's and tomorrow's, found by the `watts` / `wh_period_15m` attribute and the day of its timestamps) instead of the guessed `sensor.energy_production_today`, and no longer invents an off-peak window.
