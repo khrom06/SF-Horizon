@@ -1,3 +1,5 @@
+<p align="center"><img src="assets/logo.png" alt="SF Horizon logo" width="128"></p>
+
 # SF Horizon
 
 **"When should I start the dishwasher?"** A Lovelace card that puts the next 24 hours of **solar forecast**, your **off-peak tariff windows** and your **house baseline** on one chart — and tells you the best time to start a heavy appliance.
