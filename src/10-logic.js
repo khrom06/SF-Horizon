@@ -56,11 +56,11 @@ function hzFromEnergy(resp) {
   }
   return out;
 }
-// Sum of several series (two roofs, two arrays): the power of each at every instant known by one of them. A series entirely contained in a longer one, with the same values, is the
+// Sum of several series (two roofs, two arrays): the power of each at every instant known by one of them. A series entirely contained in a longer one, with (nearly) the same values, is the
 // same panels (a sensor that covers two days, listed with the one of tomorrow) and counts once; two identical roofs count twice.
 function hzSum(list) {
   const maps = list.map((x) => new Map(x.map((p) => [p.t, p.w])));
-  const l = list.filter((x, i) => x.length && !maps.some((m, j) => j !== i && m.size > x.length && x.some((p) => p.w > 0) && x.every((p) => m.get(p.t) === p.w)));
+  const l = list.filter((x, i) => x.length && !maps.some((m, j) => j !== i && m.size > x.length && x.some((p) => p.w > 0) && x.every((p) => Math.abs((m.get(p.t) ?? Infinity) - p.w) <= Math.max(20, p.w * 0.02))));
   if (l.length < 2) return l[0] || [];
   return [...new Set(l.flatMap((x) => x.map((p) => p.t)))].sort((a, b) => a - b).map((t) => ({ t, w: l.reduce((s, x) => s + hzPowerAt(x, t), 0) }));
 }

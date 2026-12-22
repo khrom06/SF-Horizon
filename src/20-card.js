@@ -303,7 +303,7 @@ class SFHorizonCard extends SFCard {
         + `<span class="s">${series.length ? `<b>${Math.round(best.coverage * 100)} %</b> ${sfEsc(t("solar"))} · ` : ""}<b>${sfFix(best.gridKwh, 2, this._hass, L)} kWh</b> ${sfEsc(t("grid"))}${money}</span></div>`;
     }
     const sur = hzWatts(c.surplus && st[c.surplus]);
-    h += `<div class="leg"><span><i class="sw" style="background:var(--sf-cyan)"></i>${sfEsc(t("forecast"))}</span>${c.windows.length ? `<span><i class="sw" style="background:var(--sf-green)"></i>${sfEsc(t("offpeak"))}</span>` : ""}<span><i class="sw" style="background:var(--sf-amber)"></i>${sfEsc(t("house"))} <bdi dir="ltr">${Math.round(base)} W</bdi></span>`
+    h += `<div class="leg"><span><i class="sw" style="background:var(--sf-cyan)"></i>${sfEsc(t("forecast"))}</span>${c.windows.length ? `<span><i class="sw" style="background:var(--sf-green)"></i>${sfEsc(t("offpeak"))}</span>` : ""}<span><i class="sw" style="background:var(--sf-amber)"></i>${sfEsc(t("house"))}: <bdi dir="ltr">${Math.round(base)} W</bdi></span>`
       + `<span>${sfEsc(t("load"))}: <bdi dir="ltr">${load.power} W × ${load.hours} h</bdi></span>${Number.isFinite(sur) ? `<span>${sfEsc(t("surplus"))}: <b>${Math.round(sur)} W</b></span>` : ""}</div>`;
     if (problems.length && (series.length || c.windows.length)) h += `<div class="warn" role="status">${sfEsc(problems.join(" "))}</div>`;
     return h;
