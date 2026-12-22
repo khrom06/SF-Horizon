@@ -1,6 +1,10 @@
 # Changelog
 
 ## [Unreleased]
+
+## [1.2.0] - 2026-12-22
+**The proposed start is now really the cheapest one, and your Energy dashboard's solar forecast is used by itself.**
+
 ### What you need to do
 Nothing is mandatory. Update, then reload the browser. Your cards keep their settings.
 
