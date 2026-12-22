@@ -13,7 +13,7 @@
 <p align="center"><img src="assets/horizon.gif" alt="SF Horizon card: the best start window for each appliance moves with the solar forecast, falling back on off-peak hours" width="560"></p>
 <p align="center"><sub>Animated with the real card and invented data ("Alex", fake sensors): not a real home. <a href="https://khrom06.github.io/SF-Horizon/">Try it live</a>.</sub></p>
 
-Same HUD look as [SF Cards](https://github.com/khrom06/SF-Cards): the cards sit side by side on one dashboard.
+Same HUD look (a dark, glowing "cockpit screen") as [SF Cards](https://github.com/khrom06/SF-Cards): the cards sit side by side on one dashboard.
 
 > **Why this exists.** The Energy dashboard shows what *happened*. The numbers you need to decide *when to run a load* (forecast, tariff windows, current consumption) already live in Home Assistant, but nothing puts them together. SF Horizon does the arithmetic in the browser and shows its reasoning on the chart.
 
@@ -69,7 +69,7 @@ Everything below is available in the **visual editor** (forecast sensors, off-pe
 **Words used here**
 
 * **Off-peak windows**: the hours when electricity is cheaper under your tariff (in France *heures creuses*), written `HH:MM-HH:MM`, 24-hour clock; a window may cross midnight (`22:00-06:00`). Leave empty if you pay one price all day.
-* **Baseline**: the power your house uses anyway (fridge, standby, box...) in watts. Solar production first covers the baseline; only what is left is "available" for the appliance. Give a typical value (`baseline_w`), or a live consumption sensor (`consumption`) to use instead.
+* **Baseline**: the power your house uses anyway (fridge, standby, box...) in watts. Solar production first covers the baseline; only what is left is "available" for the appliance. Give a typical value (`baseline_w`), or a live consumption sensor (`consumption`) to use instead. Most homes should give a typical value: with a live sensor, the card assumes that the house will use the same power all day as right now, so the advice moves while the oven is on.
 * **Coverage**: the share of the appliance's power that forecast solar surplus covers during the run.
 
 ```yaml
@@ -97,7 +97,7 @@ forecast: [sensor.east_today, sensor.west_today]
 forecast_tomorrow: [sensor.east_tomorrow, sensor.west_tomorrow]
 ```
 
-**Look and motion.** Set on the card, or once for a whole dashboard in your Home Assistant theme (the same variables as SF Cards):
+**Look and motion.** Set on the card, which is the easiest. If you have your own Home Assistant theme file, you can set it there once for all the cards, with a line such as `sf-look: calm` (the same variables as SF Cards):
 
 | Option | Theme variable | Values |
 |---|---|---|

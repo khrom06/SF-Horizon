@@ -10,6 +10,7 @@ Nothing is mandatory. Update, then reload the browser. Your cards keep their set
 - **The proposed start was the sunniest, not the cheapest.** A run with a little more sun at the peak price could win over a cheaper one at night. The cheapest run now wins; sun, then the earliest start, settle a tie.
 - **A cost was shown with a price missing**, counted as 0. No price, no cost.
 - **Sensors in kW or MW** were read as watts (live consumption, surplus).
+- The amber square of the legend had no name: "House: … W", what your house uses anyway.
 - **Two forecast sensors for the same day** (east and west roofs): only one was used. They are added up.
 - Numbers, durations and hours follow your Home Assistant profile (decimal comma, translated units, 12 / 24 h).
 - The keyboard focus stays where it was when the card updates, and a warning already on screen is not read out again by screen readers.
