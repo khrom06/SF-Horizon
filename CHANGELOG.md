@@ -1,6 +1,27 @@
 # Changelog
 
 ## [Unreleased]
+### What you need to do
+Nothing is mandatory. Update, then reload the browser. Your cards keep their settings.
+
+**The proposed hour can change:** see the first line below. To see a cost with off-peak hours, enter both prices.
+
+### Fixed
+- **The proposed start was the sunniest, not the cheapest.** A run with a little more sun at the peak price could win over a cheaper one at night. The cheapest run now wins; sun, then the earliest start, settle a tie.
+- **A cost was shown with a price missing**, counted as 0. No price, no cost.
+- **Sensors in kW or MW** were read as watts (live consumption, surplus).
+- **Two forecast sensors for the same day** (east and west roofs): only one was used. They are added up.
+- Numbers, durations and hours follow your Home Assistant profile (decimal comma, translated units, 12 / 24 h).
+- The keyboard focus stays where it was when the card updates, and a warning already on screen is not read out again by screen readers.
+
+### Added
+- **The forecast of your Energy dashboard is used** when no forecast sensor is chosen. Forecast.Solar, built into Home Assistant, now works with the card.
+- `look: calm`, `accent` and `motion: off`, on the card or for a whole dashboard with the theme variables of SF Cards (`--sf-theme`, `--sf-look`, `--sf-accent`, `--sf-motion`).
+- The description in the card picker is translated, with a link to the documentation; the card gives its size to the *Sections* layout.
+- README: installation for the Marketplace of 2026.11, uninstall. `SECURITY.md`.
+
+### Maintenance
+- GitHub Actions pinned to a commit, kept up to date by Dependabot; the duplicate HACS workflow is removed.
 
 ## [1.1.0] - 2026-12-20
 ### Added

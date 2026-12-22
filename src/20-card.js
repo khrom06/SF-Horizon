@@ -131,7 +131,7 @@ const HZ_I18N_NEW = {
         ed_theme: "السمة", th_auto: "تلقائي", th_dark: "داكن", th_light: "فاتح" },
 };
 for (const l of Object.keys(HZ_I18N_NEW)) Object.assign(HZ_I18N[l], HZ_I18N_NEW[l]);
-const hzHm = (t, clock = hzClock()) => clock.hm(t);
+const hzHm = (t, clock = hzClock(), hass = null) => { const p = clock.parts(t); return sfHm(p.h, p.m, hass); };
 const hzNames = { title: "ed_title", forecast: "ed_forecast", forecast_tomorrow: "ed_forecast_tomorrow", offpeak: "ed_offpeak", peak_price: "ed_peak_price", offpeak_price: "ed_offpeak_price", currency: "ed_currency",
   baseline_w: "ed_baseline", consumption: "ed_consumption", surplus: "ed_surplus", hours: "ed_hours", load_w: "ed_load_w", load_hours: "ed_load_hours", theme: "ed_theme" };
 
@@ -225,18 +225,26 @@ class SFHorizonCard extends SFCard {
   normalize(c) {
     const loads = (Array.isArray(c.loads) && c.loads.length ? c.loads : [{ name: c.load_name || "", power: c.load_w, hours: c.load_hours }])
       .map((l) => ({ name: String((l && l.name) || ""), power: sfNum(l && l.power, 2000), hours: sfNum(l && l.hours, 2) })).filter((l) => l.power > 0 && l.hours > 0 && l.hours <= 12);
-    this._sel = 0;
+    this._sel = 0; this._fcAt = 0; this._fc = [];
+    const groups = [c.forecast, c.forecast_tomorrow, c.forecast_after].map((g) => [].concat(g || []).filter((x) => typeof x === "string" && x));
     // A load that makes no sense is reported inside the card, translated, instead of an English exception.
-    return { ...c, loads, _error: loads.length ? "" : "bad_loads", windows: hzParseWindows(c.offpeak), peak: sfNum(c.peak_price, 0), off: sfNum(c.offpeak_price, 0), currency: c.currency || "€", baseline: sfNum(c.baseline_w, 500),
-      horizon: Math.min(48, Math.max(6, sfNum(c.hours, 24))), ids: [].concat(c.forecast || [], c.forecast_tomorrow || [], c.forecast_after || []).filter((x) => typeof x === "string" && x) };
+    return { ...c, loads, _error: loads.length ? "" : "bad_loads", windows: hzParseWindows(c.offpeak), peak: sfNum(c.peak_price, null), off: sfNum(c.offpeak_price, null), currency: c.currency || "€", baseline: sfNum(c.baseline_w, 500),
+      horizon: Math.min(48, Math.max(6, sfNum(c.hours, 24))), groups, ids: groups.flat() };
   }
   get tick() { return 60000; }
   // The house's wall clock: Home Assistant's configured time zone (tariff windows and hour labels are the house's), the browser's if unknown.
   _clock() { const h = this._hass; return hzClock(h && h.config && h.config.time_zone); }
-  _baseline() { const c = this._cfg, s = c.consumption && this._hass && this._hass.states[c.consumption]; const v = s ? sfNum(s.state) : NaN; return Number.isFinite(v) ? v : c.baseline; }
+  _baseline() { const c = this._cfg, s = c.consumption && this._hass && this._hass.states[c.consumption]; const v = hzWatts(s); return Number.isFinite(v) ? v : c.baseline; }
   signature() {
     const st = this._hass ? this._hass.states : {}, c = this._cfg;
-    return c.ids.map((id) => id + (st[id] ? st[id].last_updated : "-")).join("|") + "#" + (c.surplus && st[c.surplus] ? st[c.surplus].state : "") + "#" + (c.consumption && st[c.consumption] ? Math.round(sfNum(st[c.consumption].state, 0) / 100) : "") + "#" + this._sel + this._theme();
+    return c.ids.map((id) => id + (st[id] ? st[id].last_updated : "-")).join("|") + "#" + (c.surplus && st[c.surplus] ? st[c.surplus].state : "") + "#" + (c.consumption && st[c.consumption] ? Math.round((hzWatts(st[c.consumption]) || 0) / 100) : "") + "#" + this._sel;
+  }
+  // No forecast sensor chosen: the forecast already set up in Home Assistant's Energy dashboard is used, when there is one (read once an hour).
+  _draw() { this._energy(); super._draw(); }
+  _energy() {
+    const h = this._hass; if (!this._cfg || this._cfg.ids.length || !h || typeof h.callWS !== "function" || Date.now() - this._fcAt < 3600e3) return;
+    this._fcAt = Date.now(); const cfg = this._cfg;
+    Promise.resolve().then(() => h.callWS({ type: "energy/solar_forecast" })).then((r) => { if (cfg !== this._cfg) return; this._fc = hzFromEnergy(r); if (this._fc.length) super._draw(); }).catch(() => {});
   }
   title() { return this._cfg.title || sfT(HZ_I18N, this._lang(), "title"); }
   get css() { return `
@@ -261,17 +269,17 @@ class SFHorizonCard extends SFCard {
   body() {
     const c = this._cfg, L = this._lang(), t = (k, v) => sfT(HZ_I18N, L, k, v), st = this._hass ? this._hass.states : {};
     if (c._error) return `<div class="empty" role="alert">${sfEsc(t(c._error))}</div>`;
-    if (!c.ids.length && !c.windows.length) return `<div class="empty"><strong>${sfEsc(t("welcome"))}</strong><br><small>${sfEsc(t("welcome_hint"))}</small></div>`;
-    const now = Date.now(), clock = this._clock(), series = hzSeries(st, c.ids), load = c.loads[Math.min(this._sel, c.loads.length - 1)], base = this._baseline(), problems = this._problems(st, t);
+    if (!c.ids.length && !c.windows.length && !this._fc.length) return `<div class="empty"><strong>${sfEsc(t("welcome"))}</strong><br><small>${sfEsc(t("welcome_hint"))}</small></div>`;
+    const now = Date.now(), clock = this._clock(), series = c.ids.length ? hzSeries(st, c.groups) : hzSum(this._fc), load = c.loads[Math.min(this._sel, c.loads.length - 1)], base = this._baseline(), problems = this._problems(st, t);
     const best = hzBestSlot(series, { now, horizonH: c.horizon, loadW: load.power, hours: load.hours, baselineW: base, windows: c.windows, peakPrice: c.peak, offpeakPrice: c.off, clock });
     const W = 520, H = 160, pl = 2, pr = 2, pt = 8, pb = 14, iw = W - pl - pr, ih = H - pt - pb, t0 = now, t1 = now + c.horizon * 3600e3;
     const x = (tm) => pl + ((tm - t0) / (t1 - t0)) * iw;
     const peak = Math.max(1000, load.power + base, ...series.filter((p) => p.t >= t0 && p.t <= t1).map((p) => p.w)) * 1.1, y = (w) => pt + ih - (Math.min(w, peak) / peak) * ih;
-    const label = t("forecast") + (best ? ": " + t(series.length ? "best" : "cheap") + " " + hzHm(best.start, clock) + " → " + hzHm(best.end, clock) : "");
+    const label = t("forecast") + (best ? ": " + t(series.length ? "best" : "cheap") + " " + hzHm(best.start, clock, this._hass) + " → " + hzHm(best.end, clock, this._hass) : "");
     let svg = `<svg class="ch" viewBox="0 0 ${W} ${H}" role="img" aria-label="${sfEsc(label)}"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sf-cyan)" stop-opacity=".55"/><stop offset="1" stop-color="var(--sf-cyan)" stop-opacity=".03"/></linearGradient></defs>`;
     // Axis labels are HTML (not SVG text) so they stay at a readable 12 px whatever the width of the card.
     let ylab = "", xlab = "";
-    for (let i = 0; i <= 3; i++) { const w = (peak / 1.1) * (i / 3); svg += `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${y(w)}" y2="${y(w)}"/>`; ylab += `<span class="tk" style="top:${((y(w) / H) * 100).toFixed(2)}%">${w >= 1000 ? (w / 1000).toFixed(1) + "k" : Math.round(w)}</span>`; }
+    for (let i = 0; i <= 3; i++) { const w = (peak / 1.1) * (i / 3); svg += `<line class="gl" x1="${pl}" x2="${W - pr}" y1="${y(w)}" y2="${y(w)}"/>`; ylab += `<span class="tk" style="top:${((y(w) / H) * 100).toFixed(2)}%">${w >= 1000 ? sfFix(w / 1000, 1, this._hass, L) + "k" : Math.round(w)}</span>`; }
     // tariff strip: one cell per 15 minutes
     for (let tm = Math.floor(t0 / HZ_STEP) * HZ_STEP; tm < t1; tm += HZ_STEP) { if (c.windows.length && hzIsOffpeak(tm, c.windows, clock)) svg += `<rect x="${Math.max(pl, x(tm))}" y="${pt + ih + 4}" width="${x(tm + HZ_STEP) - Math.max(pl, x(tm)) + .3}" height="6" fill="var(--sf-green)" opacity=".75"/>`; }
     if (series.length) {
@@ -290,11 +298,11 @@ class SFHorizonCard extends SFCard {
     if (!series.length && !c.windows.length) h += `<div class="empty"${problems.length ? ' role="alert"' : ""}>${sfEsc(problems.length ? problems.join(" ") : t("nodata"))}</div>`;
     else if (!best) h += `<div class="empty">${sfEsc(t("nofit", { h: c.horizon }))}</div>`;
     else {
-      const money = c.peak > 0 || c.off > 0 ? ` · <b>${best.cost.toFixed(2)} ${sfEsc(c.currency)}</b>` : "";
-      h += `<div class="big"><span class="s">${sfEsc(t(series.length ? "best" : "cheap"))}</span><span class="v">${hzHm(best.start, clock)} → ${hzHm(best.end, clock)}</span>`
-        + `<span class="s">${series.length ? `<b>${Math.round(best.coverage * 100)} %</b> ${sfEsc(t("solar"))} · ` : ""}<b>${best.gridKwh.toFixed(2)} kWh</b> ${sfEsc(t("grid"))}${money}</span></div>`;
+      const money = best.cost !== null ? ` · <b>${sfFix(best.cost, 2, this._hass, L)} ${sfEsc(c.currency)}</b>` : "";
+      h += `<div class="big"><span class="s">${sfEsc(t(series.length ? "best" : "cheap"))}</span><span class="v">${hzHm(best.start, clock, this._hass)} → ${hzHm(best.end, clock, this._hass)}</span>`
+        + `<span class="s">${series.length ? `<b>${Math.round(best.coverage * 100)} %</b> ${sfEsc(t("solar"))} · ` : ""}<b>${sfFix(best.gridKwh, 2, this._hass, L)} kWh</b> ${sfEsc(t("grid"))}${money}</span></div>`;
     }
-    const sur = c.surplus && st[c.surplus] ? sfNum(st[c.surplus].state) : NaN;
+    const sur = hzWatts(c.surplus && st[c.surplus]);
     h += `<div class="leg"><span><i class="sw" style="background:var(--sf-cyan)"></i>${sfEsc(t("forecast"))}</span>${c.windows.length ? `<span><i class="sw" style="background:var(--sf-green)"></i>${sfEsc(t("offpeak"))}</span>` : ""}<span><i class="sw" style="background:var(--sf-amber)"></i><bdi dir="ltr">${Math.round(base)} W</bdi></span>`
       + `<span>${sfEsc(t("load"))}: <bdi dir="ltr">${load.power} W × ${load.hours} h</bdi></span>${Number.isFinite(sur) ? `<span>${sfEsc(t("surplus"))}: <b>${Math.round(sur)} W</b></span>` : ""}</div>`;
     if (problems.length && (series.length || c.windows.length)) h += `<div class="warn" role="status">${sfEsc(problems.join(" "))}</div>`;
@@ -302,5 +310,5 @@ class SFHorizonCard extends SFCard {
   }
   onAct(el) { if (el.dataset.act === "load") { this._sel = +el.dataset.i || 0; this._sig = null; this._draw(); } }
 }
-sfRegister("sf-horizon-card", SFHorizonCard, "SF Horizon", "24-hour solar forecast with tariff windows and the best time to start a heavy appliance.");
-if (window.__SF_TEST) window.__sfHorizon = { i18n: HZ_I18N, windows: hzParseWindows, offpeak: hzIsOffpeak, series: hzSeries, powerAt: hzPowerAt, best: hzBestSlot, find: hzFindForecasts, clock: hzClock, winText: hzWinText };   // exposed only when a test page sets window.__SF_TEST before loading (as SF-Cards does)
+sfRegister("sf-horizon-card", SFHorizonCard, "SF Horizon", { en: "Solar forecast, off-peak hours and the cheapest time to start an appliance.", fr: "Prévision solaire, heures creuses et meilleur moment pour lancer un appareil.", de: "Solarprognose, Niedertarifzeiten und der günstigste Start für ein Gerät.", es: "Previsión solar, horas valle y el momento más barato para poner un aparato.", nl: "Zonnevoorspelling, daluren en het goedkoopste moment om een apparaat te starten.", it: "Previsione solare, fasce ridotte e il momento più economico per avviare un apparecchio.", pt: "Previsão solar, horas de vazio e o momento mais barato para ligar um aparelho.", pl: "Prognoza słoneczna, tania taryfa i najtańszy moment na włączenie urządzenia.", ru: "Прогноз солнца, ночной тариф и самое дешёвое время запуска прибора.", zh: "太阳能预测、低谷时段以及启动电器的最便宜时间。", ar: "توقعات شمسية وساعات منخفضة التعرفة وأرخص وقت لتشغيل جهاز." });
+if (window.__SF_TEST) window.__sfHorizon = { i18n: HZ_I18N, windows: hzParseWindows, offpeak: hzIsOffpeak, series: hzSeries, powerAt: hzPowerAt, best: hzBestSlot, find: hzFindForecasts, watts: hzWatts, fromEnergy: hzFromEnergy, sum: hzSum, clock: hzClock, winText: hzWinText };   // exposed only when a test page sets window.__SF_TEST before loading (as SF-Cards does)
