@@ -14,6 +14,7 @@ Nothing is mandatory. Update, then reload the browser. Your cards keep their set
 - **Two forecast sensors for the same day** (east and west roofs): only one was used. They are added up.
 - Numbers, durations and hours follow your Home Assistant profile (decimal comma, translated units, 12 / 24 h).
 - The keyboard focus stays where it was when the card updates, and a warning already on screen is not read out again by screen readers.
+- In Arabic, durations such as "5 h 11" were written in the wrong order.
 
 ### Added
 - **The forecast of your Energy dashboard is used** when no forecast sensor is chosen. Forecast.Solar, built into Home Assistant, now works with the card.
