@@ -45,16 +45,39 @@ function hzIsOffpeak(tMs, windows, clock = hzClock()) {
   return windows.some((w) => (w.from < w.to ? m >= w.from && m < w.to : m >= w.from || m < w.to));
 }
 
-// Merge the `watts` attribute (ISO time -> W) of one or more forecast entities into a sorted [{t, w}] series.
+// Power of a state in watts, whatever its unit (W, kW, MW); NaN when it is not a number.
+function hzWatts(s) { const v = s ? sfNum(s.state) : NaN, u = String((s && s.attributes && s.attributes.unit_of_measurement) || "").trim(); return v * (u === "kW" ? 1000 : u === "MW" ? 1e6 : 1); }
+// Home Assistant's own solar forecast (energy/solar_forecast: { config_entry: { wh_hours: { ISO time -> Wh of the period } } }) as one series per entry.
+function hzFromEnergy(resp) {
+  const out = [];
+  for (const e of Object.values(resp && typeof resp === "object" ? resp : {})) {
+    const l = Object.entries((e && e.wh_hours) || {}).map(([k, v]) => ({ t: Date.parse(k), wh: Number(v) })).filter((p) => Number.isFinite(p.t) && Number.isFinite(p.wh)).sort((a, b) => a.t - b.t);
+    if (l.length > 1) out.push(l.map((p, i) => { const len = Math.min(3600e3, i + 1 < l.length ? l[i + 1].t - p.t : p.t - l[i - 1].t); return { t: p.t + len / 2, w: Math.max(0, (p.wh * 3600e3) / len) }; }));   // mean power, placed at the middle of its period
+  }
+  return out;
+}
+// Sum of several series (two roofs, two arrays): the power of each at every instant known by one of them. A series entirely contained in a longer one, with (nearly) the same values, is the
+// same panels (a sensor that covers two days, listed with the one of tomorrow) and counts once; two identical roofs count twice.
+function hzSum(list) {
+  const maps = list.map((x) => new Map(x.map((p) => [p.t, p.w])));
+  const l = list.filter((x, i) => x.length && !maps.some((m, j) => j !== i && m.size > x.length && x.some((p) => p.w > 0) && x.every((p) => Math.abs((m.get(p.t) ?? Infinity) - p.w) <= Math.max(20, p.w * 0.02))));
+  if (l.length < 2) return l[0] || [];
+  return [...new Set(l.flatMap((x) => x.map((p) => p.t)))].sort((a, b) => a - b).map((t) => ({ t, w: l.reduce((s, x) => s + hzPowerAt(x, t), 0) }));
+}
+// Reads the `watts` attribute (ISO time -> W) of the forecast entities into a sorted [{t, w}] series. `ids` is a list of groups (today, tomorrow, after): inside a
+// group the sensors are added up (east and west roofs); a later group only fills the instants the earlier ones do not know.
 function hzSeries(states, ids) {
-  const map = new Map();
-  for (const id of ids) {
+  const read = (id) => {
+    const map = new Map();
     const a = states[id] && states[id].attributes, src = a && (a.watts || a.wh_period_15m);
-    if (!src || typeof src !== "object") continue;
+    if (!src || typeof src !== "object") return [];
     const isEnergy = !a.watts;   // wh_period_15m is Wh per 15 min -> W = Wh * 4
     for (const k of Object.keys(src)) { const t = Date.parse(k), v = parseFloat(src[k]); if (Number.isFinite(t) && Number.isFinite(v)) map.set(t, Math.max(0, isEnergy ? v * 4 : v)); }
-  }
-  return [...map.entries()].sort((x, y) => x[0] - y[0]).map(([t, w]) => ({ t, w }));
+    return [...map.entries()].sort((x, y) => x[0] - y[0]).map(([t, w]) => ({ t, w }));
+  };
+  const all = new Map();
+  for (const g of ids.some(Array.isArray) ? ids : [ids]) for (const p of hzSum([].concat(g).map(read))) if (!all.has(p.t)) all.set(p.t, p.w);
+  return [...all.entries()].sort((x, y) => x[0] - y[0]).map(([t, w]) => ({ t, w }));
 }
 // Finds the forecast sensors of an installation: sensors whose `watts` (or `wh_period_15m`) attribute is a time-indexed map. Returns
 // { dayOffset: entity_id } where dayOffset is the local day (0 = today, 1 = tomorrow...) of the first timestamp. Used by the card picker stub.
@@ -81,12 +104,15 @@ function hzPowerAt(series, t) {
 }
 
 // Best start for a load of `loadW` watts running `hours` hours, within [now, now + horizon]. For each 15-minute sample of the run:
-// solar available = max(0, forecast - baseline); covered share = min(load, available) / load. Candidates are ranked by solar coverage (in 5 % steps),
-// then by grid cost, then by exact coverage, then by the earliest start. Returns null when the run does not fit in the horizon.
-function hzBestSlot(series, { now, horizonH = 24, loadW, hours, baselineW = 0, windows = [], peakPrice = 0, offpeakPrice = 0, clock = hzClock() }) {
+// solar available = max(0, forecast - baseline); covered share = min(load, available) / load. The cheapest run wins (what is taken from the grid,
+// at the price of the hour; solar is free), then the one with the most solar, then the earliest. Without prices, off-peak hours count half a peak hour: this only
+// ranks the runs, `cost` is then null. Returns null when the run does not fit in the horizon.
+function hzBestSlot(series, { now, horizonH = 24, loadW, hours, baselineW = 0, windows = [], peakPrice = null, offpeakPrice = null, clock = hzClock() }) {
   if (!(loadW > 0) || !(hours > 0)) return null;
   const n = Math.max(1, Math.round((hours * 3600e3) / HZ_STEP));
   const first = Math.ceil(now / HZ_STEP) * HZ_STEP, end = now + horizonH * 3600e3;
+  const peak = Number.isFinite(peakPrice) ? peakPrice : null, off = Number.isFinite(offpeakPrice) ? offpeakPrice : null, known = windows.length ? peak !== null && off !== null : peak !== null;
+  const P = known ? peak : 2, O = known && windows.length ? off : 1;
   let best = null;
   const evalSlot = (s) => {
     let cov = 0, cost = 0, kwh = 0;
@@ -94,13 +120,13 @@ function hzBestSlot(series, { now, horizonH = 24, loadW, hours, baselineW = 0, w
       const t = s + i * HZ_STEP, avail = Math.max(0, hzPowerAt(series, t + HZ_STEP / 2) - baselineW), c = Math.min(loadW, avail) / loadW;
       cov += c;
       const gridKwh = (loadW * (1 - c) * (HZ_STEP / 3600e3)) / 1000; kwh += gridKwh;
-      cost += gridKwh * (hzIsOffpeak(t, windows, clock) ? offpeakPrice : peakPrice);
+      cost += gridKwh * (hzIsOffpeak(t, windows, clock) ? O : P);
     }
     return { start: s, end: s + n * HZ_STEP, coverage: cov / n, cost, gridKwh: kwh };
   };
   for (let s = first; s + n * HZ_STEP <= end; s += HZ_STEP) {
-    const r = evalSlot(s), key = Math.round(r.coverage * 20);
-    if (!best || key > best.key || (key === best.key && (r.cost < best.r.cost - 1e-9 || (Math.abs(r.cost - best.r.cost) <= 1e-9 && r.coverage > best.r.coverage + 1e-9)))) best = { key, r };
+    const r = evalSlot(s);
+    if (!best || r.cost < best.cost - 1e-6 || (Math.abs(r.cost - best.cost) <= 1e-6 && r.coverage > best.coverage + 1e-6)) best = r;
   }
-  return best ? best.r : null;
+  return best ? { ...best, cost: known ? best.cost : null } : null;
 }
