@@ -226,7 +226,7 @@ class SFHorizonCard extends SFCard {
     const loads = (Array.isArray(c.loads) && c.loads.length ? c.loads : [{ name: c.load_name || "", power: c.load_w, hours: c.load_hours }])
       .map((l) => ({ name: String((l && l.name) || ""), power: sfNum(l && l.power, 2000), hours: sfNum(l && l.hours, 2) })).filter((l) => l.power > 0 && l.hours > 0 && l.hours <= 12);
     this._sel = 0; this._fcAt = 0; this._fc = [];
-    const groups = [c.forecast, c.forecast_tomorrow, c.forecast_after].map((g) => [].concat(g || []).filter((x) => typeof x === "string" && x));
+    const groups = [c.forecast, c.forecast_tomorrow, c.forecast_after].map((g) => [...new Set([].concat(g || []).filter((x) => typeof x === "string" && x))]);
     // A load that makes no sense is reported inside the card, translated, instead of an English exception.
     return { ...c, loads, _error: loads.length ? "" : "bad_loads", windows: hzParseWindows(c.offpeak), peak: sfNum(c.peak_price, null), off: sfNum(c.offpeak_price, null), currency: c.currency || "€", baseline: sfNum(c.baseline_w, 500),
       horizon: Math.min(48, Math.max(6, sfNum(c.hours, 24))), groups, ids: groups.flat() };
