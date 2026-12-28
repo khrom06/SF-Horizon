@@ -114,12 +114,12 @@
     ed.setConfig({ type: "custom:sf-horizon-card", forecast: "sensor.fc", offpeak: ["00:56-06:56", { start: "14:26", end: "16:26" }], loads: [{ name: "Dishwasher", power: 1200, hours: 2 }] });
     const f = ed.querySelector("ha-form"); check(!!f, "editor renders an ha-form");
     const names = f.schema.map((x) => x.name);
-    check(names.includes("forecast") && names.includes("offpeak") && names.includes("theme") && !names.includes("load_w"), "editor fields; load_w hidden when `loads` is set: " + names);
+    check(names.includes("forecast") && names.includes("offpeak") && !names.includes("theme") && !names.includes("load_w"), "editor fields; load_w hidden when `loads` is set: " + names);
     eq(f.data.offpeak, ["00:56-06:56", "14:26-16:26"], "editor shows object windows as strings"); eq(f.data.forecast, "sensor.fc", "editor shows the forecast sensor");
     eq(f.computeLabel(f.schema.find((x) => x.name === "forecast")), "Capteur de prévision solaire (aujourd’hui)", "labels are translated (fr)");
     check(f.computeHelper(f.schema.find((x) => x.name === "offpeak")).includes("HH:MM-HH:MM"), "helper text on the off-peak field");
     let out = null; ed.addEventListener("config-changed", (ev) => { out = ev.detail.config; });
-    f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f.data, forecast_tomorrow: "", peak_price: 0.2, offpeak: [], theme: "auto", surplus: "sensor.sur" } } }));
+    f.dispatchEvent(new CustomEvent("value-changed", { detail: { value: { ...f.data, forecast_tomorrow: "", peak_price: 0.2, offpeak: [], surplus: "sensor.sur" } } }));
     eq(out.loads, [{ name: "Dishwasher", power: 1200, hours: 2 }], "options the form does not show (loads) are preserved"); eq(out.type, "custom:sf-horizon-card", "type preserved");
     check(!("forecast_tomorrow" in out) && !("offpeak" in out) && !("theme" in out), "emptied fields are removed from the config"); eq(out.peak_price, 0.2, "edited value reaches the config"); eq(out.surplus, "sensor.sur", "entity picker value");
     const ed2 = C.getConfigElement(); document.body.appendChild(ed2); ed2.setConfig({}); check(ed2.querySelector("ha-form").schema.map((x) => x.name).includes("load_w"), "load_w / load_hours shown without `loads`");

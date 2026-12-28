@@ -66,7 +66,7 @@ Edit a dashboard → **Add card** → search for **SF Horizon**. If your install
 
 ## Configuration
 
-Everything below is available in the **visual editor** (forecast sensors, off-peak windows, prices, baseline, horizon, one appliance, theme), except the list of several appliances (`loads`), which is YAML-only; the editor keeps it untouched, and writes only the fields you actually change (it never adds a default value to your YAML).
+Everything below is available in the **visual editor** (forecast sensors, off-peak windows, prices, baseline, horizon, one appliance, colours and style), except the list of several appliances (`loads`), which is YAML-only; the editor keeps it untouched, and writes only the fields you actually change (it never adds a default value to your YAML).
 
 **Words used here**
 
@@ -89,7 +89,7 @@ loads:                                              # appliances to choose from;
   - { name: Dishwasher, power: 1200, hours: 2 }
   - { name: EV 3 kW,    power: 3000, hours: 3 }
 hours: 24                                           # horizon, 6–48
-theme: auto                                         # auto | dark | light
+theme: auto                                         # see "Colours and style" below
 ```
 
 **Panels on several roofs.** Give a list: the sensors of the same day are added up.
@@ -99,14 +99,22 @@ forecast: [sensor.east_today, sensor.west_today]
 forecast_tomorrow: [sensor.east_tomorrow, sensor.west_tomorrow]
 ```
 
-**Look and motion.** Set on the card, which is the easiest. If you have your own Home Assistant theme file, you can set it there once for all the cards, with a line such as `sf-look: calm` (the same variables as SF Cards):
+**Colours and style.** Edit the card, open **Colours and style** at the top: dark, light, the colours of Home Assistant or your own two colours, and three styles (Neon, Calm, Glass). Nothing to write.
+
+- **All your SF cards at once:** press **Use this look for all my SF cards** (administrators only), then press it again to confirm. SF Cards and the other SF projects follow too, once updated.
+- **One card only:** choose what you want and save. What is written on a card always wins.
+- **Glass** lets the background of the dashboard show through. It looks best with a background picture. If a tablet gets slow, choose **Calm**.
+
+In YAML, or in your own Home Assistant theme file (a line such as `sf-look: calm`):
 
 | Option | Theme variable | Values |
 |---|---|---|
-| `theme` | `--sf-theme` | `auto` (default), `dark`, `light` |
-| `look` | `--sf-look` | `hud` (default), `calm` (no glow, no corner brackets) |
-| `accent` | `--sf-accent` | `cyan` (default), `amber`, `green`, `pink`, `red` or `#rrggbb` |
-| `motion` | `--sf-motion` | `off` stops every animation (your device's *reduce motion* setting is followed anyway) |
+| `theme` | `--sf-theme` | `auto` (follows Home Assistant, what you get if you choose nothing), `dark`, `light`, `ha` (the colours of Home Assistant), `custom` (your colours) |
+| `background` | `--sf-background` | with `custom`: `"#rrggbb"` |
+| `accent` | `--sf-accent` | `cyan` (default), `amber`, `green`, `pink`, `red` or `"#rrggbb"` |
+| `look` | `--sf-look` | neon if you choose nothing, `calm` (no glow, no corner brackets), `glass` |
+| `glass` | `--sf-glass` | with `look: glass`: `frosted`, `balanced` (default), `clear` |
+| `motion` | `--sf-motion` | `"off"` stops every animation (your device's *reduce motion* setting is followed anyway). Not in the visual editor |
 
 Numbers and times follow your Home Assistant profile (decimal comma, 12 or 24 hours).
 
