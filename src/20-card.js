@@ -27,8 +27,7 @@ const HZ_I18N_NEW = {
         ed_offpeak: "Off-peak windows", ed_offpeak_help: "One per entry, as HH:MM-HH:MM (for example 00:56-06:56). Leave empty if you have a single tariff.",
         ed_peak_price: "Price per kWh, peak (optional)", ed_offpeak_price: "Price per kWh, off-peak (optional)", ed_currency: "Currency symbol",
         ed_baseline: "House baseline consumption (W)", ed_consumption: "Live consumption sensor (optional, replaces the baseline)", ed_surplus: "Solar surplus sensor (optional)",
-        ed_hours: "Horizon (hours, 6 to 48)", ed_load_w: "Appliance power (W)", ed_load_hours: "Run duration (hours)", ed_loads_help: "To offer several appliances, use the “loads” list in YAML.",
-        ed_theme: "Theme", th_auto: "Automatic", th_dark: "Dark", th_light: "Light" },
+        ed_hours: "Horizon (hours, 6 to 48)", ed_load_w: "Appliance power (W)", ed_load_hours: "Run duration (hours)", ed_loads_help: "To offer several appliances, use the “loads” list in YAML." },
   fr: { welcome: "Choisissez votre prévision solaire", welcome_hint: "Ouvrez l’éditeur de la carte et choisissez le capteur de prévision solaire (par exemple « Estimated energy production - today » d’Open-Meteo Solar Forecast), ou indiquez vos heures creuses pour obtenir l’heure de départ la moins chère.",
         forecast_missing: "Capteur de prévision introuvable : {name}", forecast_nodata: "Aucune donnée de prévision dans {name} : le capteur doit avoir un attribut « watts » (ou « wh_period_15m »).",
         bad_loads: "L’appareil doit avoir une puissance supérieure à 0 W et une durée comprise entre 0 et 12 heures. Ouvrez l’éditeur de la carte pour corriger.",
@@ -37,8 +36,7 @@ const HZ_I18N_NEW = {
         ed_offpeak: "Plages d’heures creuses", ed_offpeak_help: "Une par entrée, au format HH:MM-HH:MM (par exemple 00:56-06:56). Laissez vide si vous n’avez qu’un seul tarif.",
         ed_peak_price: "Prix du kWh en heures pleines (facultatif)", ed_offpeak_price: "Prix du kWh en heures creuses (facultatif)", ed_currency: "Symbole monétaire",
         ed_baseline: "Consommation de base de la maison (W)", ed_consumption: "Capteur de consommation en direct (facultatif, remplace la base)", ed_surplus: "Capteur de surplus solaire (facultatif)",
-        ed_hours: "Horizon (heures, de 6 à 48)", ed_load_w: "Puissance de l’appareil (W)", ed_load_hours: "Durée du cycle (heures)", ed_loads_help: "Pour proposer plusieurs appareils, utilisez la liste « loads » en YAML.",
-        ed_theme: "Thème", th_auto: "Automatique", th_dark: "Sombre", th_light: "Clair" },
+        ed_hours: "Horizon (heures, de 6 à 48)", ed_load_w: "Puissance de l’appareil (W)", ed_load_hours: "Durée du cycle (heures)", ed_loads_help: "Pour proposer plusieurs appareils, utilisez la liste « loads » en YAML." },
   de: { welcome: "Wählen Sie Ihre Solarprognose", welcome_hint: "Öffnen Sie den Karten-Editor und wählen Sie den Sensor der Solarprognose (z. B. „Estimated energy production - today“ von Open-Meteo Solar Forecast) oder geben Sie Ihre Niedertarifzeiten ein, um den günstigsten Start zu erhalten.",
         forecast_missing: "Prognosesensor nicht gefunden: {name}", forecast_nodata: "Keine Prognosedaten in {name}: Der Sensor braucht ein Attribut „watts“ (oder „wh_period_15m“).",
         bad_loads: "Das Gerät braucht eine Leistung über 0 W und eine Dauer zwischen 0 und 12 Stunden. Öffnen Sie den Karten-Editor, um das zu korrigieren.",
@@ -47,8 +45,7 @@ const HZ_I18N_NEW = {
         ed_offpeak: "Niedertarif-Zeiten", ed_offpeak_help: "Eine pro Eintrag, im Format HH:MM-HH:MM (z. B. 00:56-06:56). Leer lassen bei nur einem Tarif.",
         ed_peak_price: "Preis pro kWh, Hochtarif (optional)", ed_offpeak_price: "Preis pro kWh, Niedertarif (optional)", ed_currency: "Währungssymbol",
         ed_baseline: "Grundverbrauch des Hauses (W)", ed_consumption: "Sensor für den aktuellen Verbrauch (optional, ersetzt den Grundverbrauch)", ed_surplus: "Sensor für den Solarüberschuss (optional)",
-        ed_hours: "Horizont (Stunden, 6 bis 48)", ed_load_w: "Leistung des Geräts (W)", ed_load_hours: "Laufzeit (Stunden)", ed_loads_help: "Für mehrere Geräte die Liste „loads“ in YAML verwenden.",
-        ed_theme: "Design", th_auto: "Automatisch", th_dark: "Dunkel", th_light: "Hell" },
+        ed_hours: "Horizont (Stunden, 6 bis 48)", ed_load_w: "Leistung des Geräts (W)", ed_load_hours: "Laufzeit (Stunden)", ed_loads_help: "Für mehrere Geräte die Liste „loads“ in YAML verwenden." },
   es: { welcome: "Elija su previsión solar", welcome_hint: "Abra el editor de la tarjeta y elija el sensor de previsión solar (por ejemplo «Estimated energy production - today» de Open-Meteo Solar Forecast), o indique sus horas valle para obtener el inicio más barato.",
         forecast_missing: "Sensor de previsión no encontrado: {name}", forecast_nodata: "Sin datos de previsión en {name}: el sensor debe tener un atributo «watts» (o «wh_period_15m»).",
         bad_loads: "El aparato necesita una potencia superior a 0 W y una duración entre 0 y 12 horas. Abra el editor de la tarjeta para corregirlo.",
@@ -57,8 +54,7 @@ const HZ_I18N_NEW = {
         ed_offpeak: "Franjas de horas valle", ed_offpeak_help: "Una por entrada, con el formato HH:MM-HH:MM (por ejemplo 00:56-06:56). Déjelo vacío si tiene una sola tarifa.",
         ed_peak_price: "Precio del kWh en hora punta (opcional)", ed_offpeak_price: "Precio del kWh en hora valle (opcional)", ed_currency: "Símbolo de moneda",
         ed_baseline: "Consumo base de la casa (W)", ed_consumption: "Sensor de consumo en directo (opcional, sustituye al consumo base)", ed_surplus: "Sensor de excedente solar (opcional)",
-        ed_hours: "Horizonte (horas, de 6 a 48)", ed_load_w: "Potencia del aparato (W)", ed_load_hours: "Duración del ciclo (horas)", ed_loads_help: "Para ofrecer varios aparatos, use la lista «loads» en YAML.",
-        ed_theme: "Tema", th_auto: "Automático", th_dark: "Oscuro", th_light: "Claro" },
+        ed_hours: "Horizonte (horas, de 6 a 48)", ed_load_w: "Potencia del aparato (W)", ed_load_hours: "Duración del ciclo (horas)", ed_loads_help: "Para ofrecer varios aparatos, use la lista «loads» en YAML." },
   nl: { welcome: "Kies je zonnevoorspelling", welcome_hint: "Open de kaarteditor en kies de sensor met de zonnevoorspelling (bijvoorbeeld “Estimated energy production - today” van Open-Meteo Solar Forecast), of vul je daluren in om de goedkoopste starttijd te krijgen.",
         forecast_missing: "Voorspellingssensor niet gevonden: {name}", forecast_nodata: "Geen voorspellingsgegevens in {name}: de sensor heeft een attribuut “watts” (of “wh_period_15m”) nodig.",
         bad_loads: "Het apparaat heeft een vermogen boven 0 W en een duur tussen 0 en 12 uur nodig. Open de kaarteditor om dit te corrigeren.",
@@ -67,8 +63,7 @@ const HZ_I18N_NEW = {
         ed_offpeak: "Daluren", ed_offpeak_help: "Eén per invoer, als HH:MM-HH:MM (bijvoorbeeld 00:56-06:56). Laat leeg bij één tarief.",
         ed_peak_price: "Prijs per kWh, piek (optioneel)", ed_offpeak_price: "Prijs per kWh, dal (optioneel)", ed_currency: "Valutasymbool",
         ed_baseline: "Basisverbruik van het huis (W)", ed_consumption: "Sensor voor actueel verbruik (optioneel, vervangt het basisverbruik)", ed_surplus: "Sensor voor zonne-overschot (optioneel)",
-        ed_hours: "Horizon (uren, 6 tot 48)", ed_load_w: "Vermogen van het apparaat (W)", ed_load_hours: "Looptijd (uren)", ed_loads_help: "Voor meerdere apparaten gebruik je de lijst “loads” in YAML.",
-        ed_theme: "Thema", th_auto: "Automatisch", th_dark: "Donker", th_light: "Licht" },
+        ed_hours: "Horizon (uren, 6 tot 48)", ed_load_w: "Vermogen van het apparaat (W)", ed_load_hours: "Looptijd (uren)", ed_loads_help: "Voor meerdere apparaten gebruik je de lijst “loads” in YAML." },
   it: { welcome: "Scegli la previsione solare", welcome_hint: "Apri l’editor della scheda e scegli il sensore della previsione solare (ad esempio «Estimated energy production - today» di Open-Meteo Solar Forecast), oppure inserisci le tue fasce a tariffa ridotta per ottenere l’avvio più economico.",
         forecast_missing: "Sensore di previsione non trovato: {name}", forecast_nodata: "Nessun dato di previsione in {name}: il sensore deve avere un attributo «watts» (o «wh_period_15m»).",
         bad_loads: "L’apparecchio deve avere una potenza superiore a 0 W e una durata tra 0 e 12 ore. Apri l’editor della scheda per correggere.",
@@ -77,8 +72,7 @@ const HZ_I18N_NEW = {
         ed_offpeak: "Fasce a tariffa ridotta", ed_offpeak_help: "Una per voce, nel formato HH:MM-HH:MM (ad esempio 00:56-06:56). Lascia vuoto se hai una sola tariffa.",
         ed_peak_price: "Prezzo al kWh, fascia piena (facoltativo)", ed_offpeak_price: "Prezzo al kWh, fascia ridotta (facoltativo)", ed_currency: "Simbolo della valuta",
         ed_baseline: "Consumo di base della casa (W)", ed_consumption: "Sensore del consumo in tempo reale (facoltativo, sostituisce il consumo di base)", ed_surplus: "Sensore del surplus solare (facoltativo)",
-        ed_hours: "Orizzonte (ore, da 6 a 48)", ed_load_w: "Potenza dell’apparecchio (W)", ed_load_hours: "Durata del ciclo (ore)", ed_loads_help: "Per proporre più apparecchi usa l’elenco «loads» in YAML.",
-        ed_theme: "Tema", th_auto: "Automatico", th_dark: "Scuro", th_light: "Chiaro" },
+        ed_hours: "Orizzonte (ore, da 6 a 48)", ed_load_w: "Potenza dell’apparecchio (W)", ed_load_hours: "Durata del ciclo (ore)", ed_loads_help: "Per proporre più apparecchi usa l’elenco «loads» in YAML." },
   pt: { welcome: "Escolha a sua previsão solar", welcome_hint: "Abra o editor do cartão e escolha o sensor de previsão solar (por exemplo «Estimated energy production - today» do Open-Meteo Solar Forecast), ou indique as suas horas de vazio para obter o início mais barato.",
         forecast_missing: "Sensor de previsão não encontrado: {name}", forecast_nodata: "Sem dados de previsão em {name}: o sensor tem de ter um atributo «watts» (ou «wh_period_15m»).",
         bad_loads: "O aparelho precisa de uma potência superior a 0 W e de uma duração entre 0 e 12 horas. Abra o editor do cartão para corrigir.",
@@ -87,8 +81,7 @@ const HZ_I18N_NEW = {
         ed_offpeak: "Janelas de vazio", ed_offpeak_help: "Uma por entrada, no formato HH:MM-HH:MM (por exemplo 00:56-06:56). Deixe vazio se tiver uma única tarifa.",
         ed_peak_price: "Preço por kWh, fora de vazio (opcional)", ed_offpeak_price: "Preço por kWh, vazio (opcional)", ed_currency: "Símbolo da moeda",
         ed_baseline: "Consumo base da casa (W)", ed_consumption: "Sensor de consumo em tempo real (opcional, substitui o consumo base)", ed_surplus: "Sensor de excedente solar (opcional)",
-        ed_hours: "Horizonte (horas, de 6 a 48)", ed_load_w: "Potência do aparelho (W)", ed_load_hours: "Duração do ciclo (horas)", ed_loads_help: "Para propor vários aparelhos, use a lista «loads» em YAML.",
-        ed_theme: "Tema", th_auto: "Automático", th_dark: "Escuro", th_light: "Claro" },
+        ed_hours: "Horizonte (horas, de 6 a 48)", ed_load_w: "Potência do aparelho (W)", ed_load_hours: "Duração do ciclo (horas)", ed_loads_help: "Para propor vários aparelhos, use a lista «loads» em YAML." },
   pl: { welcome: "Wybierz prognozę słoneczną", welcome_hint: "Otwórz edytor karty i wybierz czujnik prognozy słonecznej (na przykład „Estimated energy production - today” z Open-Meteo Solar Forecast) albo wpisz godziny taniej taryfy, aby uzyskać najtańszy start.",
         forecast_missing: "Nie znaleziono czujnika prognozy: {name}", forecast_nodata: "Brak danych prognozy w {name}: czujnik musi mieć atrybut „watts” (lub „wh_period_15m”).",
         bad_loads: "Urządzenie musi mieć moc powyżej 0 W i czas pracy od 0 do 12 godzin. Otwórz edytor karty, aby to poprawić.",
@@ -97,8 +90,7 @@ const HZ_I18N_NEW = {
         ed_offpeak: "Okna taniej taryfy", ed_offpeak_help: "Po jednym w polu, w formacie HH:MM-HH:MM (na przykład 00:56-06:56). Zostaw puste, jeśli masz jedną taryfę.",
         ed_peak_price: "Cena za kWh, taryfa podstawowa (opcjonalnie)", ed_offpeak_price: "Cena za kWh, taryfa tania (opcjonalnie)", ed_currency: "Symbol waluty",
         ed_baseline: "Bazowe zużycie domu (W)", ed_consumption: "Czujnik bieżącego zużycia (opcjonalnie, zastępuje wartość bazową)", ed_surplus: "Czujnik nadwyżki słonecznej (opcjonalnie)",
-        ed_hours: "Horyzont (godziny, od 6 do 48)", ed_load_w: "Moc urządzenia (W)", ed_load_hours: "Czas pracy (godziny)", ed_loads_help: "Aby zaproponować kilka urządzeń, użyj listy „loads” w YAML.",
-        ed_theme: "Motyw", th_auto: "Automatyczny", th_dark: "Ciemny", th_light: "Jasny" },
+        ed_hours: "Horyzont (godziny, od 6 do 48)", ed_load_w: "Moc urządzenia (W)", ed_load_hours: "Czas pracy (godziny)", ed_loads_help: "Aby zaproponować kilka urządzeń, użyj listy „loads” w YAML." },
   ru: { welcome: "Выберите прогноз солнечной выработки", welcome_hint: "Откройте редактор карточки и выберите датчик прогноза солнечной выработки (например, «Estimated energy production - today» из Open-Meteo Solar Forecast) или укажите часы ночного тарифа, чтобы получить самое дешёвое время старта.",
         forecast_missing: "Датчик прогноза не найден: {name}", forecast_nodata: "В {name} нет данных прогноза: у датчика должен быть атрибут «watts» (или «wh_period_15m»).",
         bad_loads: "У прибора должна быть мощность больше 0 Вт и длительность от 0 до 12 часов. Откройте редактор карточки, чтобы исправить.",
@@ -107,8 +99,7 @@ const HZ_I18N_NEW = {
         ed_offpeak: "Окна ночного тарифа", ed_offpeak_help: "По одному в записи, в формате HH:MM-HH:MM (например, 00:56-06:56). Оставьте пустым, если тариф один.",
         ed_peak_price: "Цена за кВт·ч, дневной тариф (необязательно)", ed_offpeak_price: "Цена за кВт·ч, ночной тариф (необязательно)", ed_currency: "Символ валюты",
         ed_baseline: "Базовое потребление дома (Вт)", ed_consumption: "Датчик текущего потребления (необязательно, заменяет базовое)", ed_surplus: "Датчик солнечного избытка (необязательно)",
-        ed_hours: "Горизонт (часы, от 6 до 48)", ed_load_w: "Мощность прибора (Вт)", ed_load_hours: "Длительность цикла (часы)", ed_loads_help: "Чтобы предложить несколько приборов, используйте список «loads» в YAML.",
-        ed_theme: "Тема", th_auto: "Авто", th_dark: "Тёмная", th_light: "Светлая" },
+        ed_hours: "Горизонт (часы, от 6 до 48)", ed_load_w: "Мощность прибора (Вт)", ed_load_hours: "Длительность цикла (часы)", ed_loads_help: "Чтобы предложить несколько приборов, используйте список «loads» в YAML." },
   zh: { welcome: "请选择您的太阳能预测", welcome_hint: "请打开卡片编辑器，选择太阳能预测传感器（例如 Open-Meteo Solar Forecast 的“Estimated energy production - today”），或填写您的低谷电价时段，以获得最便宜的启动时间。",
         forecast_missing: "未找到预测传感器：{name}", forecast_nodata: "{name} 中没有预测数据：该传感器必须带有“watts”（或“wh_period_15m”）属性。",
         bad_loads: "电器的功率必须大于 0 W，运行时长必须在 0 到 12 小时之间。请打开卡片编辑器进行修改。",
@@ -117,8 +108,7 @@ const HZ_I18N_NEW = {
         ed_offpeak: "低谷电价时段", ed_offpeak_help: "每项一个，格式为 HH:MM-HH:MM（例如 00:56-06:56）。如果只有一种电价，请留空。",
         ed_peak_price: "每千瓦时电价，高峰（可选）", ed_offpeak_price: "每千瓦时电价，低谷（可选）", ed_currency: "货币符号",
         ed_baseline: "家庭基础用电量（W）", ed_consumption: "实时用电量传感器（可选，将替代基础用电量）", ed_surplus: "太阳能盈余传感器（可选）",
-        ed_hours: "预测范围（小时，6 到 48）", ed_load_w: "电器功率（W）", ed_load_hours: "运行时长（小时）", ed_loads_help: "如需提供多个电器，请在 YAML 中使用“loads”列表。",
-        ed_theme: "主题", th_auto: "自动", th_dark: "深色", th_light: "浅色" },
+        ed_hours: "预测范围（小时，6 到 48）", ed_load_w: "电器功率（W）", ed_load_hours: "运行时长（小时）", ed_loads_help: "如需提供多个电器，请在 YAML 中使用“loads”列表。" },
   ar: { welcome: "اختر توقعات الطاقة الشمسية", welcome_hint: "افتح محرر البطاقة واختر مستشعر توقعات الطاقة الشمسية (مثل «Estimated energy production - today» من Open-Meteo Solar Forecast)، أو أدخل ساعات التعرفة المنخفضة للحصول على أرخص وقت للبدء.",
         forecast_missing: "لم يُعثر على مستشعر التوقعات: {name}", forecast_nodata: "لا توجد بيانات توقعات في {name}: يجب أن يحتوي المستشعر على السمة «watts» (أو «wh_period_15m»).",
         bad_loads: "يجب أن تكون قدرة الجهاز أكبر من 0 واط ومدة تشغيله بين 0 و12 ساعة. افتح محرر البطاقة للتصحيح.",
@@ -127,18 +117,17 @@ const HZ_I18N_NEW = {
         ed_offpeak: "نطاقات التعرفة المنخفضة", ed_offpeak_help: "نطاق واحد في كل إدخال بالصيغة HH:MM-HH:MM (مثل 00:56-06:56). اتركه فارغًا إذا كانت لديك تعرفة واحدة.",
         ed_peak_price: "سعر الكيلوواط ساعة، وقت الذروة (اختياري)", ed_offpeak_price: "سعر الكيلوواط ساعة، التعرفة المنخفضة (اختياري)", ed_currency: "رمز العملة",
         ed_baseline: "الاستهلاك الأساسي للمنزل (واط)", ed_consumption: "مستشعر الاستهلاك الفعلي (اختياري، يحل محل الأساسي)", ed_surplus: "مستشعر فائض الطاقة الشمسية (اختياري)",
-        ed_hours: "الأفق (ساعات، من 6 إلى 48)", ed_load_w: "قدرة الجهاز (واط)", ed_load_hours: "مدة التشغيل (ساعات)", ed_loads_help: "لعرض عدة أجهزة، استخدم القائمة «loads» في YAML.",
-        ed_theme: "السمة", th_auto: "تلقائي", th_dark: "داكن", th_light: "فاتح" },
+        ed_hours: "الأفق (ساعات، من 6 إلى 48)", ed_load_w: "قدرة الجهاز (واط)", ed_load_hours: "مدة التشغيل (ساعات)", ed_loads_help: "لعرض عدة أجهزة، استخدم القائمة «loads» في YAML." },
 };
 for (const l of Object.keys(HZ_I18N_NEW)) Object.assign(HZ_I18N[l], HZ_I18N_NEW[l]);
 const hzHm = (t, clock = hzClock(), hass = null) => { const p = clock.parts(t); return sfHm(p.h, p.m, hass); };
 const hzNames = { title: "ed_title", forecast: "ed_forecast", forecast_tomorrow: "ed_forecast_tomorrow", offpeak: "ed_offpeak", peak_price: "ed_peak_price", offpeak_price: "ed_offpeak_price", currency: "ed_currency",
-  baseline_w: "ed_baseline", consumption: "ed_consumption", surplus: "ed_surplus", hours: "ed_hours", load_w: "ed_load_w", load_hours: "ed_load_hours", theme: "ed_theme" };
+  baseline_w: "ed_baseline", consumption: "ed_consumption", surplus: "ed_surplus", hours: "ed_hours", load_w: "ed_load_w", load_hours: "ed_load_hours" };
 
 // Visual editor (ha-form). Only the fields of the schema are ever written back, and only when the user changed them: opening the editor never adds
 // a default to the YAML, and every key the form does not show stays exactly as it was (`loads`, a forecast given as a list, `language`...).
 // The off-peak windows are displayed as "HH:MM-HH:MM" text; entries the user did not touch keep their original form (text or {start, end}).
-const HZ_ED_DEFAULTS = { currency: "€", baseline_w: 500, hours: 24, load_w: 2000, load_hours: 2, theme: "auto" };
+const HZ_ED_DEFAULTS = { currency: "€", baseline_w: 500, hours: 24, load_w: 2000, load_hours: 2 };
 class SFHorizonEditor extends HTMLElement {
   constructor() { super(); this._cfg = {}; this._hass = null; this._form = null; this._lastEmitted = null; this._schemaKey = null; }
   setConfig(c) {
@@ -148,6 +137,8 @@ class SFHorizonEditor extends HTMLElement {
     const echo = this._lastEmitted !== null && JSON.stringify(cfg) === this._lastEmitted;
     this._cfg = cfg; this._sync(!echo);
   }
+  connectedCallback() { if (this._sec) this._sec.join(); }
+  disconnectedCallback() { if (this._sec) this._sec.leave(); }
   set hass(h) { this._hass = h; this._sync(false); }
   get hass() { return this._hass; }
   _lang() { const o = this._cfg && this._cfg.language; return typeof o === "string" && o ? o.slice(0, 2).toLowerCase() : sfLang(this._hass); }
@@ -165,7 +156,6 @@ class SFHorizonEditor extends HTMLElement {
       { name: "surplus", selector: { entity: { domain: "sensor" } } },
       { name: "hours", selector: { number: { min: 6, max: 48, step: 1, mode: "box", unit_of_measurement: "h" } } },
       ...(hasLoads ? [] : [{ name: "load_w", selector: { number: { min: 1, max: 30000, step: 50, mode: "box", unit_of_measurement: "W" } } }, { name: "load_hours", selector: { number: { min: 0.25, max: 12, step: 0.25, mode: "box", unit_of_measurement: "h" } } }]),
-      { name: "theme", selector: { select: { mode: "dropdown", options: [{ value: "auto", label: t("th_auto") }, { value: "dark", label: t("th_dark") }, { value: "light", label: t("th_light") }] } } },
     ];
   }
   _shown() { return (Array.isArray(this._cfg.offpeak) ? this._cfg.offpeak : []).map((w) => ({ text: hzWinText(w) ?? (typeof w === "string" && w.trim() ? w.trim() : null), raw: w })).filter((x) => x.text); }
@@ -204,6 +194,13 @@ class SFHorizonEditor extends HTMLElement {
     }
     f.hass = this._hass;
     if (dataChanged) f.data = this.data();
+    if (!this._sec) { this._sec = SFLook.section(this.localName.replace(/-editor$/, ""), (o) => this._recolor(o)); this.prepend(this._sec.el); if (this.isConnected) this._sec.join(); }
+    this._sec.set(this._cfg, this._hass, L);
+  }
+  // The colours and the style have their own section (src/01-look.js): only these options change, "" removes one.
+  _recolor(o) {
+    const c = { ...this._cfg }; for (const [k, v] of Object.entries(o)) if (v) c[k] = v; else delete c[k];
+    this._cfg = c; this._lastEmitted = JSON.stringify(c); this.dispatchEvent(new CustomEvent("config-changed", { detail: { config: c }, bubbles: true, composed: true }));
   }
   _changed(ev) {
     ev.stopPropagation();

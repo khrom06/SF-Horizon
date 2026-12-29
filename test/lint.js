@@ -22,7 +22,7 @@ for (const m of src.matchAll(/(^|[^.\w=])setInterval\(/gm)) { const i = src.slic
 
 // 2. Colours go through the theme tokens (00-kit.js's SF_VARS_DARK / SF_VARS_LIGHT, consumed as var(--sf-*)): a hard-coded colour in a card
 // module would stay dark-themed (or wrong) in the light theme. 00-kit.js itself (the token definitions) is the only allowed exception.
-for (const f of srcFiles.filter((x) => x !== "00-kit.js")) {
+for (const f of srcFiles.filter((x) => x !== "00-kit.js" && x !== "01-look.js")) {   // 01-look.js: generated from SF-Cards, tested there
   fs.readFileSync(path.join(srcDir, f), "utf8").split("\n").forEach((l, i) => {
     const t = l.trim(); if (t.startsWith("*") || t.startsWith("//") || t.startsWith("/*")) return;
     for (const m of l.matchAll(/#[0-9a-fA-F]{3,8}\b|rgba?\(\s*\d[^)]*\)/g)) bad.push(`src/${f}:${i + 1}: hard-coded colour ${m[0]} (use a var(--sf-*) token from 00-kit.js)`);
@@ -50,7 +50,7 @@ for (const f of srcFiles.filter((x) => x !== "00-kit.js")) {
 }
 
 // 6. Test hooks (window.__sfXxx exposing internals to the test pages) must be gated by window.__SF_TEST: nothing of the kind exists in production.
-lines.forEach((l, i) => { const code = l.split(" //")[0]; if (/window\.__sf\w+\s*=[^=]/.test(code) && !/__SF_TEST/.test(code)) bad.push(`${at(i)} : window.__sf* test hook not gated by window.__SF_TEST`); });
+lines.forEach((l, i) => { const code = l.split(" //")[0]; if (fileOfLine[i] !== "01-look.js" && /window\.__sf\w+\s*=[^=]/.test(code) && !/__SF_TEST/.test(code)) bad.push(`${at(i)} : window.__sf* test hook not gated by window.__SF_TEST`); });
 
 if (bad.length) { console.log("FAIL lint: " + bad.length + " problem(s)"); bad.forEach((b) => console.log(" - " + b)); process.exit(1); }
 console.log("OK: reliability rules respected");
